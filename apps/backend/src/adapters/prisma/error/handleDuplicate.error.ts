@@ -24,6 +24,8 @@ export const handlePrismaDuplicateError = (err: HttpError) => {
       )
     case 'user_manga_unique':
       return new AppError('لا يمكن إضافة نفس المانجا أكثر من مرة', 400)
+    case 'unique_chapter_mangaId':
+      return new AppError('يوجد فصل بهذا المعرّف في هذه المانجا', 409)
     case 'user_chapter_unique':
       return new AppError('لا يمكن إضافة نفس الفصل أكثر من مرة', 400)
     case 'user_chapter_comment_unique':
