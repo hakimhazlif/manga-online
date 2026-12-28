@@ -1,4 +1,3 @@
-import { Repository } from 'typeorm'
 import { IBaseRepository } from './BaseRepository'
 import { IAuthor } from '../../features/author/author.interface'
 import { IManga } from '../../features/manga/manga.interface'

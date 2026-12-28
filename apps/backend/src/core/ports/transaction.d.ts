@@ -11,8 +11,7 @@ export interface TransactionContext {
    *   camelCase Prisma model name (e.g. 'chapter'), NOT the
    *   `RepoRegistry` PascalCase key (e.g. 'Chapter') used by
    *   `composer.createModule(...)` elsewhere — see chat for why. Confirm
-   *   this convention matches (or diverges from) whatever `TypeOrmTransactionManager`
-   *   ends up using, once that's built.
+   *   this convention matches (or diverges from) whatever
    */
   getRepository<TEntity>(entityName: string): IBaseRepository<TEntity>
 }
