@@ -6,13 +6,10 @@ import { buildPoolOptions } from './prisma.pool'
 /**
  * PrismaManager
  * --------------
- * Mirrors the role `TypeOrmDataSourceManager` plays for TypeORM (see
- * repository-layer.md: `TypeOrmDataSourceManager.getInstance().getDataSource()`).
  * Its job is purely lifecycle/connection management for the underlying
  * ORM client — nothing query-related lives here. `PrismaRepositoryAdapter`
- * will call `getClient()` and pull the relevant model delegate off it
- * (e.g. `manager.getClient().chapter.findMany(...)`), the same way the
- * TypeORM adapter calls `dataSource.getRepository(entity)`.
+ * calls `getClient()` and pulls the relevant model delegate off it
+ * (e.g. `manager.getClient().chapter.findMany(...)`).
  *
  * Singleton by design: PrismaClient manages its own internal connection
  * pool, and Prisma's own docs recommend instantiating it once per
@@ -60,7 +57,7 @@ export class PrismaManager {
    * Returns the shared PrismaManager instance, creating it on first call.
    * `options` are only applied the first time the instance is created —
    * subsequent calls reuse the existing instance regardless of args
-   * passed, same convention as `TypeOrmDataSourceManager.getInstance()`.
+   * passed.
    */
   static getInstance(options?: PrismaManagerOptions): PrismaManager {
     if (!PrismaManager.instance) {

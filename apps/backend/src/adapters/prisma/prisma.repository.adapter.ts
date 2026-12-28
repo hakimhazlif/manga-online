@@ -30,8 +30,7 @@ import { AggregateResult, LiteralObject } from '../../core/ports/args'
 /**
  * PrismaRepositoryAdapter
  * ------------------------
- * Mirrors `TypeOrmRepositoryAdapter` (repository-layer.md): implements
- * `IBaseRepository<TEntity>` on top of a specific Prisma model delegate,
+ * Implements `IBaseRepository<TEntity>` (repository-layer.md) on top of a specific Prisma model delegate,
  * so the service layer above never talks to Prisma directly.
  *
  * `PrismaConverter` handles turning generic `FindOptions`/`WhereCondition`
@@ -40,9 +39,7 @@ import { AggregateResult, LiteralObject } from '../../core/ports/args'
  * result to match `IBaseRepository`'s contract.
  *
  * ASSUMPTIONS (flagged for confirmation):
- * 1. Every model's primary key field is named `id` — mirrors every
- *    TypeORM entity example in this codebase (`@PrimaryGeneratedColumn`
- *    named `id`). `findOneById`, `findOneAndUpdate`, and
+ * 1. Every model's primary key field is named `id`. `findOneById`, `findOneAndUpdate`, and
  *    `findOneAndDelete` all rely on this to target Prisma's `update`/
  *    `delete` (which require a unique field, not an arbitrary
  *    WhereCondition — see notes below).

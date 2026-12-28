@@ -22,29 +22,16 @@ import { IRating } from '../../features/rating/rating.interface'
  *   createService<T extends ObjectLiteral, S extends BaseService<T>>(...)
  *   createUserComposer(password, token): IUserComposer
  *
- * Mirrors `TypeOrmComposer`'s role in `OrmModuleFactory`
+ * Used by `OrmModuleFactory` and the feature modules
  * (`composer.initializeRepoRegistry([...])`, `composer.createModule(...)`,
  * `composer.createService(...)`).
  *
- * KEY DIFFERENCE FROM TypeOrmComposer:
- * TypeORM needs actual `@Entity` classes registered against a
- * `DataSource`. Prisma's model delegates already exist on the generated
- * client — nothing to "register" beyond picking the right camelCase
- * model name per feature. `initializeRepoRegistry` (an extra method,
- * NOT part of `LayerComposer` — the interface only requires
+ * Prisma's model delegates already exist on the generated client, so there
+ * is nothing to "register" beyond picking the right camelCase model name
+ * per feature. `initializeRepoRegistry` (an extra method, NOT part of
+ * `LayerComposer` — the interface only requires
  * `createModule`/`createService`/`createUserComposer`) therefore takes
- * `RepoRegistry` keys rather than entity classes.
- *
- * ⚠️ `createUserComposer` IS A GUESS. `UserComposer`'s actual constructor
- * signature was never shared — only its import path, via layerComposer.d.ts.
- * I've assumed it mirrors the same `(repository, ...deps)` injection
- * pattern `createModule` uses elsewhere: `new UserComposer(userRepository,
- * password, token)`. If `TypeOrmComposer`'s real `createUserComposer`
- * implementation does something different (e.g. constructs `AuthService`/
- * `UserService`/`UserController`/OAuth providers itself and passes THOSE
- * into `UserComposer`, rather than a bare repository), this needs to be
- * corrected to match — please share `TypeOrmComposer.ts`'s implementation
- * of this method so I can align exactly rather than guess twice.
+ * `RepoRegistry` keys.
  */
 export class PrismaComposer implements LayerComposer {
   private readonly repoRegistry: Partial<

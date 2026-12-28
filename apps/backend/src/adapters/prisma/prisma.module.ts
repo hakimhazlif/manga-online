@@ -11,9 +11,8 @@ type Paramater = number | string | boolean | null | undefined | Paramater[]
 /**
  * PrismaModule
  * -------------
- * Mirrors `TypeOrmModule.create(environment)` as used in
- * `src/config/ormModule.ts` and `ormModuleFactory.ts`. Implements the
- * real `OrmModule<DataSourceEquivalent>` port (ormModule.d.ts):
+ * Created in `ormModuleFactory.ts` (used by `src/config/ormModule.ts`).
+ * Implements the `OrmModule<DataSourceEquivalent>` port (OrmModule.d.ts):
  *
  *   getDataSource(): DataSourceEquivalent
  *   sqlQuery(query: string, parameters?: any[]): Promise<any>
@@ -38,8 +37,8 @@ export class PrismaModule implements OrmModule<PrismaClient> {
    * reuses whatever instance already exists rather than opening a
    * second connection.
    *
-   * NOTE: `environment` is accepted for signature parity with
-   * `TypeOrmModule.create(environment)`, but nothing shared so far
+   * NOTE: `environment` is accepted to match the factory's
+   * signature, but nothing shared so far
    * indicates how per-environment config (e.g. a different
    * `DATABASE_URL` for test vs. production) is resolved — no `Config`
    * class contents have been shown. Currently `options` passes straight
@@ -57,8 +56,7 @@ export class PrismaModule implements OrmModule<PrismaClient> {
 
   /**
    * Port method (required): returns the underlying Prisma client, the
-   * "data source equivalent" for this ORM — same role
-   * `TypeOrmModule.getDataSource()` plays for a TypeORM `DataSource`.
+   * "data source equivalent" for this ORM.
    */
   getDataSource(): PrismaClient {
     return this.manager.getClient()
