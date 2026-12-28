@@ -45,7 +45,8 @@ import { isPathSegment } from '../../utils/isPathSegment'
 // Page writes touch up to 500 rows; the Prisma default timeout is 5 s.
 const PAGES_TRANSACTION: TransactionRunOptions = {
   maxWait: 5000,
-  timeout: 30000
+  timeout: 30000,
+  statementTimeout: 30000
 }
 
 // Moves renumbered pages out of 1..n first, so `@@unique([chapterId, slug])`
