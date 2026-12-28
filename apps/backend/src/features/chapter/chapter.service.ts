@@ -429,14 +429,19 @@ export class ChapterService extends BaseService<IChapter> {
     const from = chapterDirectory(current.manga.slug, current.slug)
     const to = chapterDirectory(current.manga.slug, slug)
 
-    await moveChapterDirectory(from, to)
+    const moved = await moveChapterDirectory(from, to)
 
     try {
       return await this.update({ where: { id }, update })
     } catch (error) {
-      await moveChapterDirectory(to, from).catch((moveError) =>
-        console.error('[pages] could not restore the chapter folder', moveError)
-      )
+      // A concurrent request may own the target folder if nothing was moved here.
+      if (moved)
+        await moveChapterDirectory(to, from).catch((moveError) =>
+          console.error(
+            '[pages] could not restore the chapter folder',
+            moveError
+          )
+        )
       throw error
     }
   }
