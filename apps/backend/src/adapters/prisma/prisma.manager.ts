@@ -1,6 +1,7 @@
 import 'dotenv/config'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '../../../prisma/generated/prisma/client'
+import { buildPoolOptions } from './prisma.pool'
 
 /**
  * PrismaManager
@@ -40,7 +41,14 @@ export class PrismaManager {
       )
     }
 
-    const adapter = new PrismaPg({ connectionString })
+    // Without these listeners the adapter reports dropped connections only to
+    // its debug log. A broken connection leaves the pool; the process goes on.
+    const adapter = new PrismaPg(buildPoolOptions(connectionString), {
+      onPoolError: (error) =>
+        console.error('[PrismaManager] idle connection error:', error.message),
+      onConnectionError: (error) =>
+        console.error('[PrismaManager] connection error:', error.message)
+    })
 
     this.client = new PrismaClient({
       adapter,
@@ -70,14 +78,13 @@ export class PrismaManager {
   }
 
   /**
-   * Establishes the database connection explicitly. Not strictly required —
-   * PrismaClient lazily connects on first query — but useful for
-   * fail-fast startup checks (e.g. verifying DB connectivity before the
-   * HTTP server starts accepting requests).
+   * Checks that the database answers, for a fail-fast startup: it runs a
+   * query, because `$connect()` opens no connection with a driver adapter.
+   * Throws if the database is unreachable.
    */
   async connect(): Promise<void> {
     if (this.connected) return
-    await this.client.$connect()
+    await this.client.$queryRaw`SELECT 1`
     this.connected = true
   }
 

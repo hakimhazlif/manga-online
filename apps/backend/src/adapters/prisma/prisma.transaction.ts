@@ -27,7 +27,14 @@ export class PrismaTransactionManager implements TransactionManager {
     work: (ctx: TransactionContext) => Promise<T>,
     options?: TransactionRunOptions
   ): Promise<T> {
+    const { statementTimeout, ...transactionOptions } = options ?? {}
+
     return this.client.$transaction(async (tx) => {
+      if (statementTimeout !== undefined) {
+        // `true` scopes the setting to this transaction (SET LOCAL).
+        await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(statementTimeout)}, true)`
+      }
+
       const repoCache = new Map<string, IBaseRepository<LiteralObject>>()
 
       const ctx: TransactionContext = {
@@ -51,6 +58,6 @@ export class PrismaTransactionManager implements TransactionManager {
       }
 
       return work(ctx)
-    }, options)
+    }, transactionOptions)
   }
 }

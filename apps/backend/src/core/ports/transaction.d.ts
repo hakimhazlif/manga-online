@@ -20,6 +20,8 @@ export interface TransactionContext {
 export interface TransactionRunOptions {
   maxWait?: number
   timeout?: number
+  /** Limit of each statement, replacing the pool's limit in this transaction only. */
+  statementTimeout?: number
 }
 
 export interface TransactionManager {
