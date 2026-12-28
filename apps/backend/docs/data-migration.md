@@ -58,6 +58,8 @@ The migration is meant to be run **outside production**, once, on an empty Postg
 
 ## Step 1: Seed the MySQL Database
 
+The `mysql2` driver is a development dependency and the `MYSQL_*` variables are used only by the seed and migration scripts, so run both from a full install (not `npm ci --omit=dev`).
+
 Starts from the legacy SQL files in `database/createsAndInserts/` and loads them into MySQL:
 
 ```bash

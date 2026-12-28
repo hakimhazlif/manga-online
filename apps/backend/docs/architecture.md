@@ -6,7 +6,7 @@ To implement the Dependency Inversion Principle (the fifth SOLID principle), we'
 
 The fundamental goal is to prevent our application from being tightly coupled to a single ORM module. Instead, we've built an infrastructure that makes the backend adaptable to different ORM technologies without compromising the application's core logic.
 
-The project currently provides adapters for **TypeORM** and **Prisma**, and both can live side by side in the same codebase. Business code depends only on ORM-agnostic contracts (such as `IBaseRepository` and `FindOptions`), and each ORM adapter translates those contracts into ORM-specific calls.
+**Prisma** is the implemented adapter (`src/adapters/prisma/`). Business code depends only on ORM-agnostic contracts (such as `IBaseRepository`, `FindOptions` and `TransactionManager`), and the adapter translates those contracts into ORM-specific calls. These ports are the extension point: another ORM is supported by implementing them in a new adapter, without changing the services.
 
 ## Design Philosophy
 
@@ -26,19 +26,18 @@ graph TD
     A[Core Business Logic] -->|depends on| B[ORM Ports]
     B -->|implemented by| C[ORM Adapters]
 
-    C --> C1[TypeORM]
-    C --> C2[Prisma]
-    C --> C3[Drizzle]
+    C --> C1[Prisma]
+    C -.-> C2[Another ORM]
 ```
 
-Drizzle is shown only to illustrate that any additional ORM can be supported by implementing the same ports.
+The dashed line marks the extension point: it is not implemented. To add an ORM, implement the ports in `src/adapters/<orm>/` and add a case for it in `OrmModuleFactory`.
 
 The pieces fit together as follows:
 
 | Element            | Location                                 | Role                                                                                                 |
 | ------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | ORM ports          | `src/core/ports/`                        | Contracts the core depends on (`IBaseRepository`, `OrmModule`, `TransactionManager`, `RepoRegistry`) |
-| ORM adapters       | `src/adapters/<orm>/`                    | Per-ORM implementations such as `TypeOrmRepositoryAdapter` and `PrismaRepositoryAdapter`             |
+| ORM adapters       | `src/adapters/<orm>/`                    | Implementations of the ports; today `PrismaRepositoryAdapter` and the rest of `src/adapters/prisma/` |
 | `OrmModuleFactory` | `src/core/factory/ormModuleFactory.ts`   | Selects the ORM and returns `{ ormModule, composer }`                                                |
 | `composer`         | exported from `src/config/ormModule.ts`  | Builds each feature's repository → service → controller chain (`composer.createModule`)              |
 | Cache              | `src/core/cache/`, `src/adapters/redis/` | A `CacheStore` port with a Redis adapter; `BaseService` caches its reads (see [Caching](./cache.md)) |
@@ -81,10 +80,10 @@ Input validation is done by route middleware (`validateBodyDto`, `validateFilter
 
 The repository layer isolates data persistence logic from the rest of the application.
 
-It is defined by the `IBaseRepository<TEntity>` contract and implemented once per ORM by an adapter (for example `TypeOrmRepositoryAdapter`). Services depend on the contract, never on a concrete ORM. See [Repository Layer](./repository-layer.md).
+It is defined by the `IBaseRepository<TEntity>` contract and implemented once per ORM by an adapter (`PrismaRepositoryAdapter`). Services depend on the contract, never on a concrete ORM. See [Repository Layer](./repository-layer.md).
 
 ```ts
-export class TypeOrmRepositoryAdapter<
+export class PrismaRepositoryAdapter<
   TEntity extends LiteralObject
 > implements IBaseRepository<TEntity> {
   //  implement contract signatures

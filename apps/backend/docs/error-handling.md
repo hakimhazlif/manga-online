@@ -305,7 +305,7 @@ Successful responses use `"status": "success"`; see [Response Handling](./respon
 
 ## Known Limitations
 
-- **The database translation is Prisma-specific.** The switch in the global handler matches Prisma codes (`P2xxx`), so errors from the TypeORM adapter are not translated. The helpers live in the Prisma adapter, but the handler in the core still imports them directly. This conflicts with the goal of keeping the application independent of the ORM (see [Architecture](./architecture.md)); the planned direction is for each adapter to provide its own error translator.
+- **The database translation is Prisma-specific.** The switch in the global handler matches Prisma codes (`P2xxx`), so errors from any other adapter would not be translated. The helpers live in the Prisma adapter, but the handler in the core still imports them directly. This conflicts with the goal of keeping the application independent of the ORM (see [Architecture](./architecture.md)); the planned direction is for each adapter to provide its own error translator.
 - **Only part of the Prisma codes are handled.** `P2008` to `P2020` and `P2021` to `P2037` are not translated yet.
 - **The development response uses the original error.** The translated error is only sent in production and `e2e`.
 - **Only `AppError` is treated as safe.** Any other error that reaches the handler in production becomes a generic 500, even when it carries its own status code.

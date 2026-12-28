@@ -10,9 +10,8 @@
   - [4. Create the Service (Business Logic)](#4-create-the-service-business-logic)
   - [5. Create the Controller](#5-create-the-controller)
   - [6. Create the ORM Entity](#6-create-the-orm-entity)
-    - [TypeORM](#typeorm)
-      - [6.1 Define the TypeORM Entity](#61-define-the-typeorm-entity)
-      - [6.2 Register the Entity in OrmModuleFactory](#62-register-the-entity-in-ormmodulefactory)
+    - [6.1 Define the Prisma Model](#61-define-the-prisma-model)
+    - [6.2 Register the Entity in OrmModuleFactory](#62-register-the-entity-in-ormmodulefactory)
   - [7. Wire Up the Feature Module](#7-wire-up-the-feature-module)
     - [Prerequisite](#prerequisite)
     - [Create the Feature Module File](#create-the-feature-module-file)
@@ -25,7 +24,7 @@
 
 ## Overview
 
-This guide walks you through the steps required to add a new feature to the application. Each feature follows a layered architecture — interface → service → controller → ORM entity — wired together using the `composer` module factory. The ORM-specific part (step 6) currently documents **TypeORM** only.
+This guide walks you through the steps required to add a new feature to the application. Each feature follows a layered architecture — interface → service → controller → ORM model — wired together using the `composer` module factory. The ORM-specific part (step 6) uses **Prisma**, the implemented adapter.
 
 ## Steps
 
@@ -132,121 +131,44 @@ export class ChapterController extends BaseController<
 
 ### 6. Create the ORM Entity
 
-#### TypeORM
+#### 6.1 Define the Prisma Model
 
-##### 6.1 Define the TypeORM Entity
+Add the model to its own file in `prisma/schema/` (for example `chapter.prisma`), then create the migration and regenerate the client:
 
-Create a TypeORM entity class that implements the interface you defined in Step 2. The name passed to `@Entity(...)` is the table name (for example `'chapter'`). Place it in your ORM-specific directory (e.g., `src/adapters/typeorm/entities/`).
+```prisma
+model Chapter {
+  id        String   @id @default(uuid())
 
-```ts
-import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  JoinColumn,
-  ManyToOne,
-  OneToMany,
-  PrimaryGeneratedColumn,
-  UpdateDateColumn
-} from 'typeorm'
-import { IChapter } from '../../../features/chapter/chapter.interface'
-// ... other imports
+  slug      String   @db.VarChar(250)
+  name      String?  @db.VarChar(250)
+  number    Float
+  mangaId   String   @map("manga_id")
 
-@Entity('chapter')
-export class Chapter implements IChapter {
-  @PrimaryGeneratedColumn('uuid', { name: 'id' })
-  id: string
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
 
-  @Column('varchar', { name: 'slug', nullable: true, length: 250 })
-  slug: string | null
+  manga     Manga    @relation(fields: [mangaId], references: [id], onDelete: Cascade, map: "fk_mangaId_manga_chapter")
 
-  @Column('varchar', { name: 'name', nullable: true, length: 250 })
-  name: string | null
-
-  @Column('varchar', { name: 'number', length: 250 })
-  number: string
-
-  @Column('int', { name: 'volume', nullable: true })
-  volume: number | null
-
-  @Column('int', { name: 'views', nullable: true, default: () => "'0'" })
-  views: number | null
-
-  @Column('int', { name: 'manga_id', unsigned: true })
-  mangaId: string
-
-  @Column('int', { name: 'user_id', unsigned: true, default: () => "'1'" })
-  userId: string
-
-  @CreateDateColumn({
-    type: 'timestamp',
-    name: 'created_at',
-    insert: false,
-    update: false
-  })
-  createdAt: Date
-
-  @UpdateDateColumn({
-    type: 'timestamp',
-    name: 'updated_at',
-    insert: false,
-    update: false
-  })
-  updatedAt: Date
-
-  @ManyToOne(() => Manga, (manga) => manga.chapters, {
-    onDelete: 'CASCADE',
-    onUpdate: 'NO ACTION'
-  })
-  @JoinColumn([
-    {
-      name: 'manga_id',
-      referencedColumnName: 'id',
-      foreignKeyConstraintName: 'fk_chapter_manga'
-    }
-  ])
-  manga: Manga
-
-  @ManyToOne(() => User, (user) => user.chapters, {
-    onDelete: 'NO ACTION',
-    onUpdate: 'NO ACTION'
-  })
-  @JoinColumn([
-    {
-      name: 'user_id',
-      referencedColumnName: 'id',
-      foreignKeyConstraintName: 'fk_chapter_users'
-    }
-  ])
-  user: User
-
-  @OneToMany(() => Page, (page) => page.chapter, { cascade: true })
-  pages: Page[]
-
-  @OneToMany(() => Bookmark, (bookmarks) => bookmarks.chapter)
-  bookmarks: Bookmark[]
-
-  @OneToMany(() => Favorite, (favorite) => favorite.chapter)
-  favorites: Favorite[]
+  @@map("chapter")
 }
 ```
 
-##### 6.2 Register the Entity in `OrmModuleFactory`
+```bash
+npm run prisma:migrate -- add_chapter
+npm run prisma:generate
+```
 
-Open `src/core/factory/ormModuleFactory.ts` and add your TypeORM entity to the `initializeRepoRegistry` call. This ensures the entity is registered in the repository registry at startup. The `case 'TypeORM'` branch creates the `ormModule` and the `composer`, so this is where TypeORM entities are made available to `composer.createModule`.
+Name foreign keys `fk_column_reference_table`, so that constraint errors produce a precise message (see [Error Handling](./error-handling.md)).
+
+#### 6.2 Register the Entity in `OrmModuleFactory`
+
+Open `src/core/factory/ormModuleFactory.ts` and add the `RepoRegistry` key to the `initializeRepoRegistry` call. The adapter derives the Prisma model name from the key (`'Chapter'` becomes `chapter`); pass a `[key, modelName]` tuple when they differ.
 
 ```ts
-case 'TypeORM': {
-  const ormModule = TypeOrmModule.create(environment)
-  const composer = new TypeOrmComposer()
-
-  composer.initializeRepoRegistry([
-    Author, Category, Chapter, Comictype,  // ← add Chapter here
-    Manga, Page, Post, User
-  ])
-
-  return { ormModule, composer }
-}
+prismaComposer.initializeRepoRegistry([
+  'Author',
+  'Chapter' // ← add your feature here
+])
 ```
 
 ### 7. Wire Up the Feature Module
@@ -263,12 +185,12 @@ import { EnvironmentNames } from '../core/ports/environmentNames'
 const environment = Config.getInstance().nodeEnv as EnvironmentNames
 
 export const { ormModule, composer } = OrmModuleFactory.getModule(
-  'TypeORM',
+  'Prisma',
   environment
 )
 ```
 
-`OrmModuleFactory.getModule` selects the ORM (here `'TypeORM'`) and returns both the `ormModule` and the `composer` used by every feature module.
+`OrmModuleFactory.getModule` selects the ORM (here `'Prisma'`) and returns both the `ormModule` and the `composer` used by every feature module.
 
 #### Create the Feature Module File
 
@@ -427,13 +349,13 @@ The same applies to ids in a request body (for example `mangaId` in `LinkAuthorM
 
 ## Summary
 
-| Step | What you do                                      |
-| ---- | ------------------------------------------------ |
-| 1    | Create feature directory                         |
-| 2    | Define entity interface                          |
-| 3    | Register entity in `RepoRegistry`                |
-| 4    | Create service with business logic               |
-| 5    | Create controller                                |
-| 6    | Define ORM-specific entity & register in factory |
-| 7    | Wire up module with `createModule`               |
-| 8    | Consume repository, service, and controller      |
+| Step | What you do                                     |
+| ---- | ----------------------------------------------- |
+| 1    | Create feature directory                        |
+| 2    | Define entity interface                         |
+| 3    | Register entity in `RepoRegistry`               |
+| 4    | Create service with business logic              |
+| 5    | Create controller                               |
+| 6    | Define ORM-specific model & register in factory |
+| 7    | Wire up module with `createModule`              |
+| 8    | Consume repository, service, and controller     |

@@ -74,7 +74,7 @@ The two configurations are separate so that a plain `npm test` never touches a d
 | `testEnvironment`        | `node`                            | `node`                                               |
 | `roots`                  | `src`                             | `src/e2e`                                            |
 | `testMatch`              | `**/*.spec.ts`                    | `**/*.e2e.spec.ts`                                   |
-| `testPathIgnorePatterns` | `src/e2e` (e2e files are skipped) | `src/e2e/typeorm.e2e.spec.ts` (currently excluded)   |
+| `testPathIgnorePatterns` | `src/e2e` (e2e files are skipped) | none                                                 |
 | `testTimeout`            | Jest default (5 s)                | 30 s, because tests touch the database and the queue |
 | `globalSetup`            | none                              | `src/e2e/setup/globalSetup.ts`                       |
 | `setupFiles`             | none                              | `src/e2e/setup/loadEnv.ts`                           |
@@ -112,22 +112,21 @@ See [Architecture](./architecture.md) for the layers and [Repository Layer](./re
 
 The unit test of `OrmModuleFactory` shows the main techniques:
 
-| Technique                                                 | How it is used                                                                                     |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `jest.mock('<path>')` at the top of the file              | Replaces `TypeOrmModule` and `TypeOrmComposer` with automatic mocks, so no real connection is made |
-| `jest.spyOn(TypeOrmModule, 'create')`                     | Watches a static method and controls its return value (`mockReturnValue`)                          |
-| `mockImplementation` on the mocked constructor            | Makes `new TypeOrmComposer()` return a hand-made composer object                                   |
-| `jest.clearAllMocks()` in `beforeEach`                    | Resets call counts so tests do not affect each other                                               |
-| `mockRestore()` in `afterEach`                            | Puts the spied method back                                                                         |
-| Nested `describe` blocks                                  | Group by method (`getModule`), then by case (`TypeORM`, `invalid ORM name`)                        |
-| `toHaveBeenCalledWith`, `toHaveLength`, `toBe`, `toEqual` | Assert on arguments, results and identity                                                          |
-| `toThrow`                                                 | Asserts that an unsupported ORM name is rejected                                                   |
+| Technique                                                 | How it is used                                                                                   |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `jest.mock('<path>')` at the top of the file              | Replaces `PrismaModule` and `PrismaComposer` with automatic mocks, so no real connection is made |
+| `mockReturnValue` on the mocked static method             | Controls what `PrismaModule.create` returns                                                      |
+| `mockImplementation` on the mocked constructor            | Makes `new PrismaComposer()` return a hand-made composer object                                  |
+| `jest.clearAllMocks()` in `beforeEach`                    | Resets call counts so tests do not affect each other                                             |
+| Nested `describe` blocks                                  | Group by method (`getModule`), then by case (`Prisma`, `invalid ORM name`)                       |
+| `toHaveBeenCalledWith`, `toHaveLength`, `toBe`, `toEqual` | Assert on arguments, results and identity                                                        |
+| `toThrow`                                                 | Asserts that an unsupported ORM name is rejected                                                 |
 
 The assertions it makes, in order of importance:
 
-1. The factory calls `TypeOrmModule.create` with the given environment (and with `production` by default).
+1. The factory calls `PrismaModule.create` with the given environment (and with `production` by default).
 2. It returns the module and the composer that were created.
-3. It registers every entity in the repository registry (the test checks the full list and the count).
+3. It initializes the repository registry once, with the feature entries.
 4. It throws for an unsupported or missing ORM name.
 
 ### Example Pattern: Testing a Service

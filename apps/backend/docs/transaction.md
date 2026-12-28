@@ -202,8 +202,6 @@ An adapter that implements `TransactionManager` must:
 4. honor `maxWait`, `timeout` and `statementTimeout` when the ORM supports them, and document what each option does;
 5. document the naming convention of `entityName`.
 
-The TypeORM adapter has no transaction manager yet; it would use the data source's transaction API in the same way.
-
 ## Testing
 
 **Unit tests.** A service that uses a transaction can be tested with a fake manager whose `run` simply calls `work` with a fake context, and the test asserts on the fake repositories.
@@ -228,7 +226,6 @@ it('saves nothing when the second write fails', async () => {
 
 ## Current Limitations
 
-- **Only the Prisma adapter has a transaction manager.** The TypeORM one is not built yet.
 - **Services are not transaction-aware.** `BaseService` always uses its own repository, so a transaction needs `ctx.getRepository(...)` and the manual work described in the rules.
 - **The entity name differs per adapter** (camelCase Prisma model name versus the `RepoRegistry` key).
 - **No nested transactions or savepoints.**

@@ -4,7 +4,7 @@
 
 The repository layer serves as an abstraction between the business logic and the data persistence layer. To decouple our application from any specific ORM, we've created intermediary abstractions that define the contracts for data access operations.
 
-The contracts (ports) live in `src/core/ports/`, and each supported ORM provides an adapter that implements them (see `src/adapters/`). Features never instantiate adapters by hand: `composer.createModule` builds the right repository from the `RepoRegistry` (see [How to Add a New Feature](./add-feature.md)).
+The contracts (ports) live in `src/core/ports/`, and an ORM adapter implements them. Prisma is the implemented adapter (`src/adapters/prisma/`); the ports are the extension point for any other ORM. Features never instantiate adapters by hand: `composer.createModule` builds the right repository from the `RepoRegistry` (see [How to Add a New Feature](./add-feature.md)).
 
 ## Core Abstractions
 
@@ -111,36 +111,7 @@ export interface IBaseRepository<TEntity> {
 
 ## Creating ORM Adapters
 
-Each supported ORM gets an adapter class that implements `IBaseRepository`. The adapters differ mainly in how they identify a model: TypeORM uses an entity class, Prisma uses a model name (string). Feature code is insulated from this difference because repositories are created by the `composer` (see [How to Add a New Feature](./add-feature.md)).
-
-### Implementing IBaseRepository for TypeORM
-
-`TypeOrmRepositoryAdapter` receives the entity class (`EntityTarget<TEntity>`) and an optional `TypeOrmDataSourceManager`. When no manager is passed it falls back to the singleton (`TypeOrmDataSourceManager.getInstance()`), then obtains the TypeORM `Repository` of the entity from the data source and delegates every contract method to it.
-
-```ts
-export class TypeOrmRepositoryAdapter<
-  TEntity extends LiteralObject
-> implements IBaseRepository<TEntity> {
-  private typeormRepo: Repository<TEntity>
-  private dataSourceManager: TypeOrmDataSourceManager
-
-  constructor(
-    protected entity: EntityTarget<TEntity>,
-    dataSourceManager?: TypeOrmDataSourceManager
-  ) {
-    // Use provided DataSourceManager or get the singleton instance
-    this.dataSourceManager =
-      dataSourceManager || TypeOrmDataSourceManager.getInstance()
-
-    // Get the TypeORM repository for the entity
-    this.typeormRepo = this.dataSourceManager
-      .getDataSource()
-      .getRepository(entity)
-  }
-
-  // IBaseRepository implementation
-}
-```
+An adapter is a class that implements `IBaseRepository`. To support another ORM, write one in `src/adapters/<orm>/`, implement the other ports the application uses (`OrmModule`, `LayerComposer`, `TransactionManager`), and add a case for it in `OrmModuleFactory`. Feature code is insulated from the ORM because repositories are created by the `composer` (see [How to Add a New Feature](./add-feature.md)).
 
 ### Implementing IBaseRepository for Prisma
 
@@ -187,7 +158,7 @@ The Prisma adapter is only one implementation of `IBaseRepository`; this is how 
 | `findOneAndUpdate`         | `findFirst` to resolve the row, then `update` by `id`; `null` when nothing matched. Only `find.where` is used        |
 | `findOneAndDelete`         | `findFirst`, then `delete` by `id`; `null` when nothing matched                                                      |
 | `delete`                   | `deleteMany`; returns the number of deleted rows                                                                     |
-| `increment`                | `updateMany` with `{ [field]: { increment: value } }`                                                         |
+| `increment`                | `updateMany` with `{ [field]: { increment: value } }`                                                                |
 
 Behavior shared by the methods:
 
