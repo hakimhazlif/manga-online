@@ -112,17 +112,19 @@ export const removeChapterDirectory = async (
 
 /**
  * Renames a chapter folder. A missing source folder is not an error
- * (the chapter may have external pages only).
+ * (the chapter may have external pages only). Returns whether a folder moved,
+ * so that only a real move is ever undone.
  */
 export const moveChapterDirectory = async (
   from: string,
   to: string
-): Promise<void> => {
+): Promise<boolean> => {
   try {
     await rename(from, to)
+    return true
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException
-    if (code === 'ENOENT') return
+    if (code === 'ENOENT') return false
     if (code === 'ENOTEMPTY' || code === 'EEXIST')
       throw new AppError('يوجد مجلد صور بهذا المعرّف مسبقا', 409)
     throw error
