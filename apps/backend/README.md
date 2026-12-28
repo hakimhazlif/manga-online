@@ -55,6 +55,7 @@ All documents are in the [`docs/`](./docs) directory.
 | [Mail System](./docs/mail.md)                                        | The mail queue, worker, templates and how to add a new mail                        |
 | [Caching](./docs/cache.md)                                           | The Redis cache: policies, versioned keys, invalidation, configuration and testing |
 | [Aggregation](./docs/aggregation.md)                                 | Counts, sums, averages, minimums and maximums with `IBaseRepository.aggregate`     |
+| [Database Indexes](./docs/database-indexes.md)                       | Which query each index serves, with before and after timings                       |
 | [Transactions](./docs/transactions.md)                               | Running several writes atomically with `OrmModule.getTransactionManager()`         |
 | [Testing Guide](./docs/testing.md)                                   | Unit tests, Jest configuration and the test scripts                                |
 | [End-to-End Testing](./docs/e2e-testing.md)                          | The e2e test flow and lifecycle                                                    |
@@ -205,6 +206,7 @@ Notes:
 | `NODE_ENV`                                                                   | Yes                  | Environment mode: `development`, `production` or `e2e`                                              | `start:prod` sets `production` and the e2e scripts set `e2e`. In production (and `e2e`) the error handler hides unexpected errors behind a generic message |
 | `PORT`                                                                       | Yes                  | The port the server listens on                                                                      | Any free port locally; the port your server or proxy expects in production                                                                                 |
 | `CLIENT_URL`                                                                 | Yes                  | The address of the front end; used to build the links in e-mails (confirmation, password reset)     | `http://localhost:3000` locally; the public front-end address in production                                                                                |
+| `DOCKER_IP`                                                                  | Docker               | The address the PostgreSQL and MySQL ports are bound to                                             | Keep `127.0.0.1`; never expose the databases publicly                                                                                                      |
 | `REDIS_PASSWORD`                                                             | Docker               | Password of the Redis container                                                                     | Use a strong, different password in production                                                                                                             |
 | `REDIS_URL`                                                                  | Yes                  | Redis connection URL (the mail queue)                                                               | Local: host port `6380`. Production: the URL of the production Redis                                                                                       |
 | `CACHE_ENABLED`                                                              | No                   | `true` turns the cache on; anything else (or unset) leaves it off                                   | `true` in development and production; `false` in the e2e tests by default                                                                                  |
@@ -276,7 +278,7 @@ Start the e2e containers (`docker compose up -d postgres-e2e redis-e2e`) before 
 
 The backing services (databases and Redis) run in Docker containers defined in `docker-compose.yml`, so the only thing you have to install on your machine is Docker.
 
-### Docker image
+### Production image
 
 `apps/backend/Dockerfile` has three targets: `dev` (nodemon, for the development containers), `migrate` (a one-off job that runs `prisma migrate deploy`) and `runner` (the production API, `node dist/src/server.js`, non-root, port 8500). Page images and covers are written to `public/img` of the app, so mount a volume there. The build context is the **monorepo root**, because the image needs the workspace lockfile and `packages/contracts`. The compose files for the dev, test and prod environments and the nginx configuration live in `deploy/` at the monorepo root.
 
