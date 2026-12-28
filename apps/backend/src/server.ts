@@ -8,11 +8,31 @@ const config = Config.getInstance()
 const port = config.port || 3000
 const clientUrl = config.clientUrl || `http://localhost:${port}`
 
-const httpServer = server.listen(port, () => {
-  console.log(`Server is running on ${clientUrl}`)
-})
-
 let shuttingDown = false
+
+/** Listens only once the database answers. */
+async function start(): Promise<void> {
+  try {
+    await PrismaManager.getInstance().connect()
+  } catch (error) {
+    // Prisma puts the cause on the last line of its message.
+    const cause =
+      error instanceof Error
+        ? error.message.trim().split('\n').pop()
+        : String(error)
+
+    console.error(
+      `Cannot connect to the database, exiting. Check that PostgreSQL is running and DATABASE_URL is correct.\n${cause}`
+    )
+    process.exit(1)
+  }
+
+  if (shuttingDown) return
+
+  server.listen(port, () => {
+    console.log(`Server is running on ${clientUrl}`)
+  })
+}
 
 async function gracefulShutdown(
   reason: string,
@@ -38,9 +58,11 @@ async function gracefulShutdown(
     await new Promise<void>((resolve) => io.close(() => resolve()))
 
     // Stop accepting new HTTP connections; resolves once in-flight requests finish and existing connections close.
-    await new Promise<void>((resolve, reject) => {
-      httpServer.close((err) => (err ? reject(err) : resolve()))
-    })
+    if (server.listening) {
+      await new Promise<void>((resolve, reject) => {
+        server.close((err) => (err ? reject(err) : resolve()))
+      })
+    }
 
     // the worker should
     // stop pulling new jobs and finish whatever it's mid-processing BEFORE
@@ -74,3 +96,5 @@ process.on('unhandledRejection', (reason) => {
   console.log('Unhandled promise rejection:', reason)
   void gracefulShutdown('unhandledRejection', 1)
 })
+
+void start()
