@@ -1,12 +1,14 @@
 import request from 'supertest'
 import sharp from 'sharp'
 import { existsSync } from 'fs'
-import { rm } from 'fs/promises'
+import { readdir, rm } from 'fs/promises'
+import path from 'path'
 import { app } from '../../app'
 import { clearMailQueue } from '../setup/waitForMailJob'
 import { chapterDirectory } from '../../features/chapter/utils/pages.file'
 import {
   CHAPTER_BASE,
+  chapterRepository,
   createChapter,
   createMangaFor,
   createPage,
@@ -137,6 +139,40 @@ describe('Dashboard chapter endpoints', () => {
         expect(
           existsSync(`${chapterDirectory(manga.slug, slug)}/${page.image}`)
         ).toBe(true)
+    })
+
+    it('creates only one of two concurrent chapters with the same slug and keeps no files of the other', async () => {
+      const user = await loginAsEditor()
+      const manga = await createMangaFor(user.userId)
+      const slug = '7'
+      const directory = track(manga.slug, slug)
+      const image = await png()
+
+      const create = () =>
+        request(app)
+          .post(CHAPTER_BASE)
+          .set('Cookie', user.cookieHeader)
+          .field('mangaId', manga.id)
+          .field('slug', slug)
+          .field('number', '7')
+          .attach('images', image, 'a.png')
+          .attach('images', image, 'b.png')
+
+      const responses = await Promise.all([create(), create()])
+
+      expect(responses.map((res) => res.status).sort()).toEqual([201, 409])
+
+      const chapters = await chapterRepository().find({
+        where: { mangaId: manga.id }
+      })
+      expect(chapters).toHaveLength(1)
+
+      // Both requests write into the same folder: only the winner's files stay.
+      const pages = await pagesOf(chapters[0].id as string)
+      expect((await readdir(directory)).sort()).toEqual(
+        pages.map((page: Row) => page.image).sort()
+      )
+      expect(await readdir(path.dirname(directory))).toEqual([slug])
     })
 
     it('rejects a file that is not an image with 400', async () => {

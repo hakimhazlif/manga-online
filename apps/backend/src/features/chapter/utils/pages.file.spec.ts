@@ -1,5 +1,12 @@
 import path from 'path'
-import { chapterDirectory, MANGA_IMAGES_ROOT } from './pages.file'
+import os from 'os'
+import { existsSync } from 'fs'
+import { mkdir, mkdtemp, rm } from 'fs/promises'
+import {
+  chapterDirectory,
+  MANGA_IMAGES_ROOT,
+  moveChapterDirectory
+} from './pages.file'
 
 describe('chapterDirectory', () => {
   it('stays inside the manga images root', () => {
@@ -17,5 +24,31 @@ describe('chapterDirectory', () => {
     expect(() => chapterDirectory(manga, chapter)).toThrow(
       expect.objectContaining({ statusCode: 400 })
     )
+  })
+})
+
+describe('moveChapterDirectory', () => {
+  let root: string
+
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'pages-'))
+  })
+
+  afterEach(() => rm(root, { recursive: true, force: true }))
+
+  it('moves the folder and returns true', async () => {
+    const from = path.join(root, '1')
+    const to = path.join(root, '2')
+    await mkdir(from)
+
+    await expect(moveChapterDirectory(from, to)).resolves.toBe(true)
+    expect(existsSync(from)).toBe(false)
+    expect(existsSync(to)).toBe(true)
+  })
+
+  it('returns false when there is no folder to move', async () => {
+    await expect(
+      moveChapterDirectory(path.join(root, '1'), path.join(root, '2'))
+    ).resolves.toBe(false)
   })
 })

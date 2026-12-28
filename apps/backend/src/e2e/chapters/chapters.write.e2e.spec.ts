@@ -427,10 +427,10 @@ describe('Chapter write endpoints', () => {
     })
 
     describe('slug uniqueness (a slug is unique inside its manga)', () => {
-      it('rejects a second chapter with the same slug in the same manga with 400', async () => {
+      it('rejects a second chapter with the same slug in the same manga with 409', async () => {
         const owner = await loginAsEditor()
         const manga = await createMangaFor(owner.userId)
-        const body = validChapterBody(manga.id, { slug: 'same-slug' })
+        const body = validChapterBody(manga.id, { slug: '101' })
 
         const first = await request(app)
           .post(CHAPTER_BASE)
@@ -442,7 +442,7 @@ describe('Chapter write endpoints', () => {
           .send({ ...body, number: 2 })
 
         expect(first.status).toBe(201)
-        expect(second.status).toBe(400)
+        expect(second.status).toBe(409)
         expect(
           await chapterRepository().find({ where: { mangaId: manga.id } })
         ).toHaveLength(1)
@@ -456,11 +456,11 @@ describe('Chapter write endpoints', () => {
         const a = await request(app)
           .post(CHAPTER_BASE)
           .set('Cookie', owner.cookieHeader)
-          .send(validChapterBody(first.id, { slug: 'shared-slug' }))
+          .send(validChapterBody(first.id, { slug: '102' }))
         const b = await request(app)
           .post(CHAPTER_BASE)
           .set('Cookie', owner.cookieHeader)
-          .send(validChapterBody(second.id, { slug: 'shared-slug' }))
+          .send(validChapterBody(second.id, { slug: '102' }))
 
         expect(a.status).toBe(201)
         expect(b.status).toBe(201)
@@ -469,7 +469,7 @@ describe('Chapter write endpoints', () => {
       it('lets two simultaneous requests with the same slug succeed only once', async () => {
         const owner = await loginAsEditor()
         const manga = await createMangaFor(owner.userId)
-        const body = validChapterBody(manga.id, { slug: 'race-slug' })
+        const body = validChapterBody(manga.id, { slug: '103' })
 
         const [a, b] = await Promise.all([
           request(app)
@@ -482,7 +482,10 @@ describe('Chapter write endpoints', () => {
             .send(body)
         ])
 
-        expect([a.status, b.status].sort()).toEqual([201, 400])
+        expect([a.status, b.status].sort()).toEqual([201, 409])
+        expect(
+          await chapterRepository().find({ where: { mangaId: manga.id } })
+        ).toHaveLength(1)
       })
     })
 
@@ -893,20 +896,20 @@ describe('Chapter write endpoints', () => {
         )
       })
 
-      it('rejects a slug already used by another chapter of the manga with 400', async () => {
+      it('rejects a slug already used by another chapter of the manga with 409', async () => {
         const { owner, mangaId, chapter } = await ownerSetup()
         await createChapter({
           mangaId,
           userId: owner.userId,
-          slug: 'taken-slug',
+          slug: '104',
           number: 6
         })
 
         const res = await patch(chapter.id, owner.cookieHeader, {
-          slug: 'taken-slug'
+          slug: '104'
         })
 
-        expect(res.status).toBe(400)
+        expect(res.status).toBe(409)
         expect((await stored(chapter.id))?.slug).toBe('original-slug')
       })
 
@@ -916,11 +919,11 @@ describe('Chapter write endpoints', () => {
         await createChapter({
           mangaId: otherManga.id,
           userId: owner.userId,
-          slug: 'used-elsewhere'
+          slug: '105'
         })
 
         const res = await patch(chapter.id, owner.cookieHeader, {
-          slug: 'used-elsewhere'
+          slug: '105'
         })
 
         expect(res.status).toBe(200)
