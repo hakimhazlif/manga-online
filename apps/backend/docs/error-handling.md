@@ -212,7 +212,7 @@ Database errors come from Prisma (`PrismaClientKnownRequestError`) and are ident
 | ---------------- | --------------------------------------------------------------- | ------ | ----------------------------------------------------- |
 | `P2000`          | `handlePrismaLongEntryError` (`handleLongEntry.error.ts`)       | 400    | A value is too long for its column                    |
 | `P2001`          | `handleWhereConditionNotFoundError` (`handleNotFound.error.ts`) | 404    | The record searched for in the `where` does not exist |
-| `P2002`          | `handlePrismaDuplicateError` (`handleDuplicate.error.ts`)       | 400    | A unique constraint failed                            |
+| `P2002`          | `handlePrismaDuplicateError` (`handleDuplicate.error.ts`)       | 400    | A unique constraint failed (409 for a chapter slug)   |
 | `P2003`          | `handleForeignKeyConstraintError` (`handleForeignKey.error.ts`) | 409    | A foreign key constraint failed                       |
 | `P2004`          | inline                                                          | 500    | A database constraint failed; generic message         |
 | `P2005`, `P2006` | `handleInvalidValueError` (`handleInvalidValue.error.ts`)       | 400    | A value is not valid for its field                    |
@@ -224,7 +224,7 @@ Most helpers extract the details they need (a column, a model, a constraint name
 
 #### Unique constraints (`P2002`)
 
-`handlePrismaDuplicateError` maps the name of the violated unique constraint to a specific message, for example `users_email_unique` gives the "email already in use" message. Constraints without an entry get the generic "duplicate entry" message.
+`handlePrismaDuplicateError` maps the name of the violated unique constraint to a specific message, for example `users_email_unique` gives the "email already in use" message. Constraints without an entry get the generic "duplicate entry" message. The status is `400`, except `unique_chapter_mangaId` (a chapter slug already used in its manga), which answers `409` like the service's own check.
 
 ```ts
 switch (constraint) {
@@ -233,6 +233,8 @@ switch (constraint) {
       'البريد الإلكتروني مستعمل بالفعل. يرجى استعمال بريد إلكتروني آخر',
       400
     )
+  case 'unique_chapter_mangaId':
+    return new AppError('يوجد فصل بهذا المعرّف في هذه المانجا', 409)
   case 'roles_name_unique':
     return new AppError('لا يمكن إضافة دور مكرر.', 400)
   // ... one case per unique constraint
