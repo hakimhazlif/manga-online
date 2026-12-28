@@ -17,5 +17,7 @@ model Rating {
 
   user      User?    @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_userId_user_rating")
 
+  @@index([mangaId], map: "idx_ratings_manga_id")
+  @@index([userId], map: "idx_ratings_user_id")
   @@map("ratings")
 }

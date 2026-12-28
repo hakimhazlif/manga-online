@@ -43,5 +43,18 @@ model Manga {
   @@index([name], map: "indx_name")
   @@index([otherNames], map: "indx_otherNames")
 
+  // Sorting of the public and dashboard lists
+  @@index([views], map: "idx_manga_views")
+  @@index([createdAt], map: "idx_manga_created_at")
+  @@index([updatedAt], map: "idx_manga_updated_at")
+  // Filters and dashboard scoping
+  @@index([typeId], map: "idx_manga_type_id")
+  @@index([statusId], map: "idx_manga_status_id")
+  @@index([userId], map: "idx_manga_user_id")
+  @@index([hot], where: { hot: true }, map: "idx_manga_hot")
+  // Search: ILIKE '%x%' needs a trigram index
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_manga_name_trgm")
+  @@index([otherNames(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_manga_other_names_trgm")
+  @@index([slug(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_manga_slug_trgm")
   @@map("manga")
 }

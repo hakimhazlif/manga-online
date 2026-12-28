@@ -13,6 +13,7 @@ model ChapterBookmark {
   chapter     Chapter         @relation(fields: [chapterId], references: [id], onDelete: Cascade, map: "fk_chapterId_chapter_bookmark")
 
   @@unique([userId, chapterId], map: "user_chapter_unique")
+  @@index([chapterId], map: "idx_chapter_bookmarks_chapter_id")
   @@map("chapter_bookmarks")
 }
 

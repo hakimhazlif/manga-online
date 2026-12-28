@@ -15,6 +15,7 @@ model MangaReaction {
 
   @@unique([userId, commentId], map: "user_manga_comment_unique")
 
+  @@index([commentId], map: "idx_manga_reaction_comment_id")
   @@map("manga_reaction")
 }
 

@@ -25,5 +25,6 @@ model ChapterComment {
 
   @@index([parentId])
   @@index([referenceId])
+  @@index([referenceId, parentId, createdAt(sort: Desc)], map: "idx_chapter_comment_listing")
   @@map("chapter_comment")
 }

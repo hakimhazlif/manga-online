@@ -8,5 +8,6 @@ model CategoryManga {
 
   @@id([mangaId, categoryId])
   @@unique([mangaId, categoryId], map: "unique_manga_category")
+  @@index([categoryId], map: "idx_category_manga_category_id")
   @@map("category_manga")
 }

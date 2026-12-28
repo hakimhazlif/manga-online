@@ -8,6 +8,7 @@ model AuthorManga {
 
   @@id([mangaId, authorId, type])
   @@index([type], map: "idx_enum_type")
+  @@index([authorId], map: "idx_author_manga_author_id")
   @@map("author_manga")
 }
 

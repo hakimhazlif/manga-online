@@ -11,5 +11,7 @@ model MangaFavorite {
 
   manga     Manga    @relation(fields: [mangaId],references: [id],onDelete: Cascade, map: "fk_mangaId_manga_favorite")
 
+  @@index([mangaId], map: "idx_manga_favorite_manga_id")
+  @@index([userId], map: "idx_manga_favorite_user_id")
   @@map("manga_favorite")
 }

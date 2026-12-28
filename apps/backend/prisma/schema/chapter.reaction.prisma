@@ -15,5 +15,6 @@ model ChapterReaction {
 
   @@unique([userId, commentId], map: "user_chapter_comment_unique")
 
+  @@index([commentId], map: "idx_chapter_reaction_comment_id")
   @@map("chapter_reaction")
 }

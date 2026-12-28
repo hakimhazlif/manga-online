@@ -11,5 +11,7 @@ model ChapterFavorite {
 
   chapter   Chapter  @relation(fields: [chapterId],references: [id],onDelete: Cascade, map: "fk_chapterId_chapter_favorite")
 
+  @@index([chapterId], map: "idx_chapter_favorite_chapter_id")
+  @@index([userId], map: "idx_chapter_favorite_user_id")
   @@map("chapter_favorite")
 }

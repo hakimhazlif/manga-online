@@ -9,5 +9,6 @@ model MangaCommentImage {
 
   comment      MangaComment    @relation(fields: [commentId], references: [id], onDelete: Cascade, map: "fk_commentId_mangaComment_mangaCommentImage")
 
+  @@index([commentId], map: "idx_manga_comment_image_comment_id")
   @@map("manga_comment_image")
 }

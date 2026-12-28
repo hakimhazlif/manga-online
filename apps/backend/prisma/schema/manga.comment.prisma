@@ -25,6 +25,7 @@ model MangaComment {
 
   @@index([parentId])
   @@index([referenceId])
+  @@index([referenceId, parentId, createdAt(sort: Desc)], map: "idx_manga_comment_listing")
   @@map("manga_comment")
 }
 

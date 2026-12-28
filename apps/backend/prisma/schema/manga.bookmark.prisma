@@ -13,5 +13,6 @@ model MangaBookmark {
   manga          Manga         @relation(fields: [mangaId], references: [id], onDelete: Cascade, map: "fk_mangaId_manga_bookmark")
 
   @@unique([userId, mangaId], map: "user_manga_unique")
+  @@index([mangaId], map: "idx_manga_bookmarks_manga_id")
   @@map("manga_bookmarks")
 }
