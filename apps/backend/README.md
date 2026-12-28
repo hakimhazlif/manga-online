@@ -4,20 +4,20 @@ A REST API for a manga reading website: manga, chapters and pages, authors and c
 
 **Tech stack**
 
-| Area            | Technology                                                                                                                    |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Runtime         | Node.js 24, TypeScript 5.9, Express 5                                                                                         |
-| Database access | Prisma 7 with the `@prisma/adapter-pg` driver adapter (PostgreSQL); a TypeORM 0.3 adapter; `mysql2` for the legacy MySQL data |
-| Cache and queue | Redis (a dedicated instance for the cache), and BullMQ for the mail queue                                                     |
-| Real time       | Socket.IO                                                                                                                     |
-| Authentication  | JWT (`jsonwebtoken`), `bcrypt`, OAuth (Google and X)                                                                          |
-| Validation      | `class-validator`, `class-transformer`, `reflect-metadata`                                                                    |
-| Security        | `helmet`, `cors`, `hpp`, `express-rate-limit`, `cookie-parser`, DOMPurify with jsdom for sanitizing HTML                      |
-| Uploads         | `multer` and `sharp`                                                                                                          |
-| Mail            | `nodemailer`, Pug templates, `html-to-text`; SMTP providers (Brevo in production)                                             |
-| HTTP client     | `axios`                                                                                                                       |
-| Tests           | Jest 30, ts-jest, supertest                                                                                                   |
-| Tooling         | Docker Compose, ESLint 10 with typescript-eslint, Prettier, nodemon, tsx, cross-env                                           |
+| Area            | Technology                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Runtime         | Node.js 24, TypeScript 5.9, Express 5                                                                                     |
+| Database access | Prisma 7 with the `@prisma/adapter-pg` driver adapter (PostgreSQL); `mysql2` (development only) for the legacy MySQL data |
+| Cache and queue | Redis (a dedicated instance for the cache), and BullMQ for the mail queue                                                 |
+| Real time       | Socket.IO                                                                                                                 |
+| Authentication  | JWT (`jsonwebtoken`), `bcrypt`, OAuth (Google and X)                                                                      |
+| Validation      | `class-validator`, `class-transformer`, `reflect-metadata`                                                                |
+| Security        | `helmet`, `cors`, `hpp`, `express-rate-limit`, `cookie-parser`, DOMPurify with jsdom for sanitizing HTML                  |
+| Uploads         | `multer` and `sharp`                                                                                                      |
+| Mail            | `nodemailer`, Pug templates, `html-to-text`; SMTP providers (Brevo in production)                                         |
+| HTTP client     | `axios`                                                                                                                   |
+| Tests           | Jest 30, ts-jest, supertest                                                                                               |
+| Tooling         | Docker Compose, ESLint 10 with typescript-eslint, Prettier, nodemon, tsx, cross-env                                       |
 
 **Architecture in one paragraph.** The application is layered (routes → controllers → services → repositories) and depends on ORM-agnostic contracts, so the ORM can be changed without touching the business logic. New features follow a fixed recipe built on base classes. Start with [Architecture](./docs/architecture.md) and [How to Add a New Feature](./docs/add-feature.md).
 
