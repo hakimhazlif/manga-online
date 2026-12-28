@@ -13,5 +13,5 @@ description: Follow the backend's AppError and centralized Express error-handlin
 - Preserve the global error handler as the single response translation point. Register 404 middleware after routes and the global error handler last.
 - Unexpected errors must not expose internal details in production.
 - When adding database constraints or Prisma error mappings, update the existing adapter error helpers and relevant tests/docs.
-- The documented global mapping is Prisma-specific. Do not assume TypeORM errors are translated equivalently; inspect the implementation before extending it.
+- The documented global mapping is Prisma-specific. A new adapter would need its own translation; inspect the implementation before extending it.
 - Never expose stack traces, SQL, credentials, tokens, or internal exception details in production responses.
