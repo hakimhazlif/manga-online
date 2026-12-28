@@ -37,6 +37,7 @@ export interface TransactionContext {
 export interface TransactionRunOptions {
   maxWait?: number
   timeout?: number
+  statementTimeout?: number
 }
 
 export interface TransactionManager {
@@ -64,7 +65,7 @@ export interface OrmModule<DataSourceEquivalent = any> {
 | `OrmModule.getTransactionManager()`      | The entry point: returns the manager of the active ORM                                   |
 | `TransactionManager.run(work, options?)` | Opens the transaction, runs `work`, commits or rolls back                                |
 | `TransactionContext.getRepository(name)` | A repository bound to the open transaction (an `IBaseRepository`, with the same methods) |
-| `TransactionRunOptions`                  | `maxWait` and `timeout`, in milliseconds (see [Options](#options))                       |
+| `TransactionRunOptions`                  | `maxWait`, `timeout` and `statementTimeout`, in milliseconds (see [Options](#options))   |
 
 ## Using a Transaction in a Service
 
@@ -144,10 +145,13 @@ sequenceDiagram
 
 ## Options
 
-| Option    | Meaning                                                                     | Default (Prisma) |
-| --------- | --------------------------------------------------------------------------- | ---------------- |
-| `maxWait` | Milliseconds to wait for a connection to start the transaction              | 2000             |
-| `timeout` | Milliseconds the transaction may run before it is rolled back automatically | 5000             |
+| Option             | Meaning                                                                     | Default (Prisma)                  |
+| ------------------ | --------------------------------------------------------------------------- | --------------------------------- |
+| `maxWait`          | Milliseconds to wait for a connection to start the transaction              | 2000                              |
+| `timeout`          | Milliseconds the transaction may run before it is rolled back automatically | 5000                              |
+| `statementTimeout` | Milliseconds one statement of this transaction may run                      | `DB_STATEMENT_TIMEOUT_MS` (15000) |
+
+`timeout` limits the whole transaction; `statementTimeout` limits each statement in it. PostgreSQL enforces the second one: the pool sets it on every connection, and the option replaces it until the transaction ends (`SET LOCAL`). The page writes of chapters set both to 30000.
 
 ```ts
 await this.ormModule
@@ -173,11 +177,11 @@ Raise `timeout` only for operations that are legitimately long (a bulk import), 
 
 The Prisma adapter is only one implementation of the contract.
 
-| Class                       | Role                                                                                                                              |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `PrismaTransactionManager`  | Implements `TransactionManager` with `client.$transaction(async (tx) => ...)`, passing `options` as the options of `$transaction` |
-| `PrismaTransactionProvider` | A `PrismaRepositoryAdapter` whose model delegate comes from the transaction client `tx` instead of the global client              |
-| `PrismaClientProvider`      | A tiny interface (`getClient()`) that lets the repository adapter take its client from either place                               |
+| Class                       | Role                                                                                                                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PrismaTransactionManager`  | Implements `TransactionManager` with `client.$transaction(async (tx) => ...)`, passing `maxWait` and `timeout` to `$transaction` and applying `statementTimeout` inside it |
+| `PrismaTransactionProvider` | A `PrismaRepositoryAdapter` whose model delegate comes from the transaction client `tx` instead of the global client                                                       |
+| `PrismaClientProvider`      | A tiny interface (`getClient()`) that lets the repository adapter take its client from either place                                                                        |
 
 How `run` works:
 
@@ -195,7 +199,7 @@ An adapter that implements `TransactionManager` must:
 1. commit when `work` resolves and roll back when it throws, rethrowing the error;
 2. give `getRepository` a repository that implements the whole `IBaseRepository` on the **transaction's** connection;
 3. return the same repository for the same entity within one transaction;
-4. honor `maxWait` and `timeout` when the ORM supports them, and document what each option does;
+4. honor `maxWait`, `timeout` and `statementTimeout` when the ORM supports them, and document what each option does;
 5. document the naming convention of `entityName`.
 
 The TypeORM adapter has no transaction manager yet; it would use the data source's transaction API in the same way.
@@ -238,6 +242,7 @@ it('saves nothing when the second write fails', async () => {
 | `no model delegate found for "<name>"`                 | The entity name is wrong for the adapter (use the camelCase Prisma model name)                                           |
 | `Transaction already closed` / timeout error           | `work` took longer than `timeout`, or something awaited after the transaction ended; shorten the work or raise `timeout` |
 | A request waits and then fails with `maxWait` exceeded | The connection pool is exhausted: too many long transactions at once                                                     |
+| `canceling statement due to statement timeout`         | One statement ran longer than `statementTimeout` (or `DB_STATEMENT_TIMEOUT_MS`); fix the query before raising the limit  |
 | Stale data in the API right after the operation        | The cache was invalidated before the commit, or not at all                                                               |
 | The mail arrives for data that was rolled back         | The job was added inside the transaction; add it after the commit                                                        |
 
