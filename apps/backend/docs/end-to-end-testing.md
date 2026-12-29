@@ -149,7 +149,7 @@ The e2e variables live in `.env.e2e` at the project root. The most important one
 DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5434/app_e2e
 ```
 
-`.env.e2e` also needs `CLIENT_URL` (the mail templates build the links of their e-mails with it, even though nothing is sent), the Redis URL and the throwaway JWT secrets and expirations. Start from `.env.e2e.example`. The cache is off by default (`CACHE_ENABLED=false`) and `CACHE_REDIS_URL` points to database 1 of the e2e Redis; see [Caching](./cache.md#testing). The search endpoints are rate limited (`SEARCH_RATE_LIMIT`, 30 requests per minute per IP by default): set it to a high value in `.env.e2e` so test runs are not throttled. The `ViewCounter` has its own `enabled` switch (from `CACHE_ENABLED` at startup): in e2e every view is counted, and a test of the deduplication calls `viewCounter.setEnabled(true)` (see [Caching](./cache.md#testing)).
+`.env.e2e` also needs `CLIENT_URL` (the mail templates build the links of their e-mails with it, even though nothing is sent), the Redis URL and the throwaway JWT secrets and expirations. Start from `.env.e2e.example`. The cache is off by default (`CACHE_ENABLED=false`) and `CACHE_REDIS_URL` points to database 1 of the e2e Redis, apart from the mail queue; `CACHE_ENABLED=true npm run test:e2e` runs the suite with it on; see [Caching](./cache.md#testing). The search endpoints are rate limited (`SEARCH_RATE_LIMIT`, 30 requests per minute per IP by default): set it to a high value in `.env.e2e` so test runs are not throttled. The `ViewCounter` has its own `enabled` switch (from `CACHE_ENABLED` at startup): in e2e every view is counted, and a test of the deduplication calls `viewCounter.setEnabled(true)` (see [Caching](./cache.md#testing)).
 
 Two guards protect against pointing the tests at the wrong database: the name of the database in `DATABASE_URL` must contain `e2e`, and the database the client is really connected to must contain `e2e` as well. See [`assertE2eDatabase.ts`](#asserte2edatabasets). They are the last line of defense, so still double-check `.env.e2e`.
 
@@ -221,6 +221,7 @@ src/
     │   ├── db.helpers.ts       # cleanup registry and small database helpers
     │   ├── auth.helpers.ts     # {feature}.helpers.ts
     │   ├── author.helpers.ts
+    │   ├── cache.helpers.ts
     │   ├── category.helpers.ts
     │   ├── chapter.helpers.ts
     │   └── manga.helpers.ts
@@ -236,7 +237,7 @@ src/
 
 ### `loadEnv.ts`
 
-Listed in `setupFiles`, so it runs inside every test file's environment before the file's own imports. It only loads `.env.e2e`. The seed and reset scripts import it first as well. See [Why the Environment Is Loaded Per File](#why-the-environment-is-loaded-per-file).
+Listed in `setupFiles`, so it runs inside every test file's environment before the file's own imports. It loads `.env.e2e`; only `CACHE_ENABLED` set in the shell wins over the file. The seed and reset scripts import it first as well. See [Why the Environment Is Loaded Per File](#why-the-environment-is-loaded-per-file).
 
 ### `assertE2eDatabase.ts`
 
@@ -257,7 +258,7 @@ Connected to "manga_prod", which is not an e2e database. Refusing to truncate ta
 
 ### `testLifecycle.ts`
 
-Listed in `setupFilesAfterEnv`, so it is applied to every test file automatically; test files never import it. It registers one global `afterAll` that closes the resources the application opened on import:
+Listed in `setupFilesAfterEnv`, so it is applied to every test file automatically; test files never import it. It registers a global `beforeEach` that flushes the cache when it is on, and one global `afterAll` that closes the resources the application opened on import:
 
 1. `mailWorker.close()`
 2. `cacheService.close()`
@@ -339,6 +340,7 @@ A login rewrites the user's `refreshToken` and `lastLogin`. So **never use a see
 | File                 | Exports (main ones)                                                                                                                                                                                                                                                                             |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `author.helpers.ts`  | `AUTHOR_BASE`, `createAuthor()`, `createManga()` (owned by the seeded admin), `linkAuthorToManga()`                                                                                                                                                                                             |
+| `cache.helpers.ts`   | `useCache()`, `withCacheStats(send)`, `CACHE_HIT`, `CACHE_MISS`, `flushCache()`; see [Caching](./cache.md#testing)                                                                                                                                                                              |
 | `chapter.helpers.ts` | `CHAPTER_BASE`, `PAGE_BASE`, `loginAsPlainUser()`, `loginAsAdminWithId()`, `loginAsEditor(permissionNames?)` (a user on a **new** role that holds exactly those permissions, so ownership checks apply to it), `createChapter()`, `createChapters()`, `createPage()`, request-body builders     |
 | `manga.helpers.ts`   | `MANGA_BASE` (`/api/v4/manga`), `MANGA_PERMISSIONS` (the owner permissions; for the "any" permissions pass the names to `loginAsEditor([...])`), `unknownId()`, `validMangaBody(overrides?)`, `createOwnedManga(userId, overrides?)` (registers its own cleanup), `expectResourceNotFound(res)` |
 

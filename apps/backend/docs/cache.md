@@ -178,12 +178,10 @@ export class MangaService extends BaseService<IManga> {
   }
 }
 
-export class StatusService extends BaseService<IStatus> {
+export class ComictypeService extends BaseService<IComictype> {
   protected readonly cachePolicy = REFERENCE_DATA_POLICY // rarely changes: one hour
 
-  constructor(protected readonly statusRepository: IBaseRepository<IStatus>) {
-    super(statusRepository, { ...commonSelector, ...statusSelector }, 'status')
-  }
+  // ...
 }
 ```
 
@@ -193,6 +191,16 @@ export class StatusService extends BaseService<IStatus> {
 | `listTtl`           | `60`                      | Seconds a list stays cached                                                          |
 | `oneTtl`            | `300`                     | Seconds a single entity stays cached                                                 |
 | `dependsOn`         | `[]`                      | Tables whose changes must invalidate this service's reads                            |
+
+The reference data services use `REFERENCE_DATA_POLICY` (one hour):
+
+| Service            | Cached read                            | Route                              |
+| ------------------ | -------------------------------------- | ---------------------------------- |
+| `StatusService`    | `findStatuses` (calls `cached` itself) | `GET /manga/statuses` (permission) |
+| `ComictypeService` | `readAll`                              | `GET /comictypes`                  |
+| `CategoryService`  | `readAll`                              | `GET /categories`                  |
+
+The status list is the same for every user who may read it, and the permission is checked before the service is called. It has no `applyCache` because its custom read is always cached. The reads with manga counts for the dashboard (`/categories/manage`, `/comictypes/manage`), `GET /comictypes/:id` and `GET /categories/:id/manage` are not cached.
 
 ### What to Cache
 
@@ -209,6 +217,7 @@ export class StatusService extends BaseService<IStatus> {
 | ---------------- | ------------------------------------------- | ------------------------------------------------ |
 | `MangaService`   | `author`, `category`, `status`, `comictype` | the author, the categories, the status, the type |
 | `ChapterService` | `manga`                                     | the manga of a chapter                           |
+| `StatusService`  | `manga`                                     | the number of manga of each status               |
 
 A table that is missing from `dependsOn` is the usual cause of stale data. The writing service does **not** need a cache policy: it bumps its version anyway.
 
@@ -275,8 +284,6 @@ The default model selection is part of the options, so it is part of the key.
 ## The Views Counter
 
 A feature that counts views does it in its own service method, with `incrementBy` (an atomic increment through `IBaseRepository.increment`). The chapter is the reference:
-
-Both public chapter reads count through `countView`: `GET /chapters/:id` (`findOneById`, shown below) and the reader route `GET /manga/slug/:slug/chapters/:chapterSlug` (`getBySlug`). They share one key per chapter, so a viewer who calls both within the hour counts once. Always increment by `id`: a chapter `slug` is only unique inside its manga, and `increment` updates every row that matches its `where`.
 
 ```ts
 // ChapterController.findOneById
@@ -500,27 +507,33 @@ docker compose up -d redis-cache
 
 **Unit tests.** `cache.service.spec.ts` tests the `CacheService` with an in-memory `CacheStore`, so it needs no Redis. It covers hits and misses, invalidation, `dependsOn`, single-flight, failing stores (fail-open), date revival, `null` results, entry size, TTL jitter, evicted version keys, a disabled cache and `flush`. To test a service, pass it a `cache` built on the same fake store, or leave the policy off. `ViewCounter` is tested the same way: pass it a factory that returns the fake store.
 
-**E2E tests.** The cache is off by default, so existing tests are not affected. `resetDatabase()` also flushes the cache, and `testLifecycle.ts` closes its connection. A test that covers caching turns it on for itself (and the route under test must have `applyCache`):
+**E2E tests.** The cache is off by default. `src/e2e/helpers/cache.helpers.ts` is the pattern for a test that proves caching:
+
+| Helper                    | Purpose                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `useCache()`              | Call it inside a `describe`: cache on for the block, emptied before each test, previous switch restored       |
+| `withCacheStats(send)`    | Runs one request and returns `{ res, cache: { hits, misses, errors } }`, the change in `cacheService.stats()` |
+| `CACHE_HIT`, `CACHE_MISS` | The expected `cache` values; both require `errors: 0`, so an unreachable Redis cannot pass as a miss          |
+| `flushCache()`            | Flushes and retries while the lazy connection is not ready; throws if Redis stays unreachable                 |
 
 ```ts
-import { cacheService } from '../../config/cache'
+describe('GET /categories with the cache on', () => {
+  useCache()
 
-describe('GET /manga/:id with the cache on', () => {
-  beforeAll(() => cacheService.setEnabled(true))
-  afterAll(() => cacheService.setEnabled(false))
+  it('misses, then hits', async () => {
+    const list = () => withCacheStats(() => request(app).get(CATEGORY_BASE))
 
-  beforeEach(async () => {
-    await resetDatabase() // empties the tables and flushes the cache
-  })
-
-  it('shows the new name after an update', async () => {
-    // create a manga, GET it twice (the second read is a hit),
-    // PATCH its name, then GET it again and expect the new name
+    expect((await list()).cache).toEqual(CACHE_MISS)
+    expect((await list()).cache).toEqual(CACHE_HIT)
   })
 })
 ```
 
-A test of the views deduplication also calls `viewCounter.setEnabled(true)`: the counter has its own switch and its own store connection, so `testLifecycle.ts` closes it too (`viewCounter.close()`).
+To prove an invalidation: read twice (the second is a hit), write **through the API**, then expect a miss and the new data. A write through a repository does not invalidate, so use it only to arrange data before the first read. A public route must have `applyCache`.
+
+**The whole suite with the cache on:** `CACHE_ENABLED=true npm run test:e2e` (a value from the shell wins over `.env.e2e`). `testLifecycle.ts` then flushes before every test, because helpers and cleanups write through repositories. A test that relies on a switch being off (for example, every view is counted) turns it off itself. `testLifecycle.ts` also closes `cacheService` and `viewCounter`.
+
+A test of the views deduplication calls `viewCounter.setEnabled(true)`: the counter has its own switch and its own store connection.
 
 ## Known Limitations
 
