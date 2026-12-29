@@ -30,8 +30,11 @@ import { Socket, Server } from 'socket.io'
 import rateLimit from 'express-rate-limit'
 import { callFailedEvent } from './queue/failedEvent'
 import { mailWorker } from './queue/mail.worker'
+import { Config } from './config/config'
+import { createCorsOptions } from './config/cors'
 
 const app = express()
+const { allowedOrigins } = Config.getInstance()
 
 app.set('trust proxy', 1)
 
@@ -41,21 +44,15 @@ const DOMPurify = createDOMPurify(window)
 app.use(helmet())
 
 app.use(
-  cors({
-    origin: 'http://localhost:3000',
-    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
-    credentials: true
-  })
+  cors(
+    createCorsOptions(allowedOrigins, ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'])
+  )
 )
 
 const server = http.createServer(app)
 
 const io = new Server(server, {
-  cors: {
-    origin: 'http://localhost:3000',
-    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-    credentials: true
-  },
+  cors: createCorsOptions(allowedOrigins, ['GET', 'POST', 'PATCH', 'DELETE']),
   pingTimeout: 60000,
   pingInterval: 25000,
   transports: ['websocket', 'polling']
@@ -154,12 +151,6 @@ mailWorker.on('completed', (job) => {
 mailWorker.on('failed', callFailedEvent)
 
 app.set('io', io)
-
-// TODO: remove this before deployment.
-app.use((req: Request, res: Response, next: NextFunction) => {
-  console.log('URL:', req.method, req.originalUrl)
-  next()
-})
 
 app.use('/api/v4/auth', authRouter)
 app.use('/api/v4/oauth', oauthRouter)

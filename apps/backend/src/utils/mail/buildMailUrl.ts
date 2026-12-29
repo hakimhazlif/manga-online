@@ -1,10 +1,11 @@
 import 'dotenv/config'
+import { parseClientUrls } from '../../config/env'
 
 export function buildMailUrl(
   path: string, // no leading slash, e.g. 'password-reset/TOKEN'
   query: Record<string, string | null | undefined> = {}
 ): string {
-  const base = process.env.CLIENT_URL
+  const [base] = parseClientUrls(process.env.CLIENT_URL)
 
   if (!base) throw new Error('CLIENT_URL is not set')
 

@@ -1,11 +1,17 @@
 import 'dotenv/config'
+import { parseAllowedOrigins, parseClientUrls } from './env'
 
 export class Config {
   private static instance: Config
 
   public readonly nodeEnv: string = process.env.NODE_ENV || 'production'
-  public readonly clientUrl: string =
+  private readonly clientUrlList: string =
     process.env.CLIENT_URL || 'http://localhost:3000'
+  /** The main address of the front end: the first one of `CLIENT_URL`. */
+  public readonly clientUrl: string = parseClientUrls(this.clientUrlList)[0]
+  public readonly allowedOrigins: string[] = parseAllowedOrigins(
+    this.clientUrlList
+  )
   public readonly port: string = process.env.PORT || '3000'
   public readonly jwtAccessSecret: string = process.env.JWT_ACCESS_SECRET || ''
   public readonly jwtAccessExpiration: number = parseInt(
