@@ -1,5 +1,6 @@
 import { commonSelector } from '../../adapters/prisma/selectors/common.selector'
 import { permissionSelector } from '../../adapters/prisma/selectors/permission.selector'
+import { cachePolicy } from '../../core/cache/cachePolicy'
 import { Op } from '../../core/constants/Operators'
 import { IBaseRepository } from '../../core/ports/BaseRepository'
 import { SelectConfig } from '../../core/ports/RepositoryOptions'
@@ -8,6 +9,15 @@ import { IPermission } from './permission.interface'
 import { IPermissionRole } from './permissionRole/permissionRole.interface'
 
 export class PermissionsService extends BaseService<IPermission> {
+  // Every bind and unbind bumps `permission_role`, so a change applies on the
+  // next request. The TTL only bounds a failed invalidation: keep it short, a
+  // revoked permission must not survive for long
+  protected readonly cachePolicy = cachePolicy({
+    listTtl: 300,
+    oneTtl: 300,
+    dependsOn: ['permission_role', 'roles']
+  })
+
   constructor(
     protected readonly permissionRepository: IBaseRepository<IPermission>,
     protected readonly permissionRoleRepository: IBaseRepository<IPermissionRole>
@@ -35,10 +45,22 @@ export class PermissionsService extends BaseService<IPermission> {
     return new Set(rows.map((permission) => permission.name))
   }
 
+  /** Cached per role and set of names: it runs on every protected request. */
   async isRoleHasPermissions(
     roleId: string,
     names: string[]
   ): Promise<IPermission[] | null> {
+    const sorted = [...names].sort()
+
+    return await this.cached('list', { roleId, names: sorted }, () =>
+      this.loadRolePermissions(roleId, sorted)
+    )
+  }
+
+  private async loadRolePermissions(
+    roleId: string,
+    names: string[]
+  ): Promise<IPermission[]> {
     const candidates = await this.permissionRepository.find({
       where: { name: Op.in(names) },
       select: {
