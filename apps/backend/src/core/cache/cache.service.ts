@@ -16,9 +16,20 @@ export interface CacheRequest {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/
 
-/** JSON turns Date into a string: turn ISO strings back into Date, so a hit equals a miss. */
-const reviveDates = (_key: string, value: unknown) =>
-  typeof value === 'string' && ISO_DATE.test(value) ? new Date(value) : value
+/**
+ * JSON turns Date into a string: turn ISO strings back into Date, so a hit equals
+ * a miss. Only the exact format of `Date.toJSON` is revived: any other string
+ * (a name typed by a user) must keep its bytes.
+ */
+const reviveDates = (_key: string, value: unknown) => {
+  if (typeof value !== 'string' || !ISO_DATE.test(value)) return value
+
+  const date = new Date(value)
+
+  return !Number.isNaN(date.getTime()) && date.toISOString() === value
+    ? date
+    : value
+}
 
 const newToken = () =>
   `${Date.now().toString(36)}${randomBytes(4).toString('hex')}`

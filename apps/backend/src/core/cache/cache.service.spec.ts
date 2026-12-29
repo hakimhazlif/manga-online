@@ -181,6 +181,24 @@ describe('CacheService', () => {
     expect(cache.stats().errors).toBeGreaterThanOrEqual(2)
   })
 
+  it.each(['2024-01-01T00:00:00Z', '2024-13-45T00:00:00.000Z'])(
+    'keeps a text that only looks like a date (%s) unchanged on a hit',
+    async (name) => {
+      const { cache } = setup()
+      const request = {
+        table: 'manga',
+        kind: 'one',
+        params: {},
+        ttl: 60
+      } as const
+      await cache.remember(request, async () => ({ name }))
+
+      const hit = await cache.remember(request, async () => ({ name: 'miss' }))
+
+      expect(hit.name).toBe(name)
+    }
+  )
+
   it('gives back real Date objects on a hit', async () => {
     const { cache, loader } = setup()
     const created = new Date('2025-01-02T03:04:05.000Z')
