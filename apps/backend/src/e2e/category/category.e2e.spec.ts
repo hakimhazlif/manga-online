@@ -2,6 +2,12 @@ import request from 'supertest'
 import { randomUUID } from 'crypto'
 import { app } from '../../app'
 import {
+  CACHE_HIT,
+  CACHE_MISS,
+  useCache,
+  withCacheStats
+} from '../helpers/cache.helpers'
+import {
   loginAsSeedAdmin,
   loginAsSeedRegularUser
 } from '../helpers/auth.helpers'
@@ -16,6 +22,7 @@ import { createOwnedManga } from '../helpers/manga.helpers'
 import { loginWithPermissions } from '../helpers/chapter.helpers'
 import {
   countRows,
+  onCleanup,
   runCleanups,
   trackCreated,
   uniq
@@ -653,6 +660,94 @@ describe('Category endpoints', () => {
       expect(created.status).toBe(201)
       expect(edited.status).toBe(200)
       expect(deleted.status).toBe(204)
+    })
+  })
+  describe('GET /categories with the cache on', () => {
+    useCache()
+
+    const list = (query: Record<string, string | number> = {}) =>
+      withCacheStats(() => request(app).get(CATEGORY_BASE).query(query))
+
+    it('misses on the first read and hits on the second', async () => {
+      const first = await list()
+      const second = await list()
+
+      expect(first.cache).toEqual(CACHE_MISS)
+      expect(second.cache).toEqual(CACHE_HIT)
+      expect(second.res.body).toEqual(first.res.body)
+    })
+
+    it('shows the new name after a PATCH', async () => {
+      const category = await seedCategory()
+      const name = `Renamed ${uniq()}`
+      await list({ slug: category.slug })
+      expect((await list({ slug: category.slug })).cache).toEqual(CACHE_HIT)
+
+      const patched = await request(app)
+        .patch(`${CATEGORY_BASE}/${category.id}`)
+        .set('Cookie', adminCookie)
+        .send({ name })
+      const after = await list({ slug: category.slug })
+
+      expect(patched.status).toBe(200)
+      expect(after.cache).toEqual(CACHE_MISS)
+      expect(names(after.res)).toEqual([name])
+    })
+
+    it('shows the new category after a POST', async () => {
+      const body = validCategoryBody()
+      await list()
+
+      const created = await request(app)
+        .post(CATEGORY_BASE)
+        .set('Cookie', adminCookie)
+        .send(body)
+      trackCreated(categoryRepository, created)
+      const after = await list()
+
+      expect(created.status).toBe(201)
+      expect(after.cache).toEqual(CACHE_MISS)
+      expect(after.res.body.metadata.total).toBe(TOTAL + 1)
+    })
+
+    it('no longer lists a category after a DELETE', async () => {
+      const category = await seedCategory()
+      expect((await list()).res.body.metadata.total).toBe(TOTAL + 1)
+
+      const deleted = await request(app)
+        .delete(`${CATEGORY_BASE}/${category.id}`)
+        .set('Cookie', adminCookie)
+      const after = await list()
+
+      expect(deleted.status).toBe(204)
+      expect(after.cache).toEqual(CACHE_MISS)
+      expect(after.res.body.metadata.total).toBe(TOTAL)
+    })
+
+    // The list does not show the links, so only the miss proves the invalidation
+    it.each([
+      ['binding a manga', 'post', (id: string) => `/manga/${id}`],
+      ['unbinding a manga', 'delete', (id: string) => `/manga/${id}`],
+      ['unbinding every manga', 'delete', () => '/manga']
+    ] as const)('is invalidated by %s', async (_label, method, path) => {
+      const category = await seedCategory()
+      const manga = await createOwnedManga(SEED_USERS.admin.id)
+      if (method === 'delete')
+        await categoryMangaRepository.createOne({
+          data: { categoryId: category.id, mangaId: manga.id }
+        })
+      onCleanup(() =>
+        categoryMangaRepository.delete({ categoryId: category.id })
+      )
+      await list()
+      expect((await list()).cache).toEqual(CACHE_HIT)
+
+      const agent = request(app)
+      const url = `${CATEGORY_BASE}/${category.id}${path(manga.id)}`
+      const res = await agent[method](url).set('Cookie', adminCookie)
+
+      expect(res.status).toBe(method === 'post' ? 201 : 204)
+      expect((await list()).cache).toEqual(CACHE_MISS)
     })
   })
 })

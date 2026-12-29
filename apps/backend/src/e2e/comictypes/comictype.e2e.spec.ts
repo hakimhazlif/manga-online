@@ -2,6 +2,12 @@ import request from 'supertest'
 import { randomUUID } from 'crypto'
 import { app } from '../../app'
 import {
+  CACHE_HIT,
+  CACHE_MISS,
+  useCache,
+  withCacheStats
+} from '../helpers/cache.helpers'
+import {
   loginAsSeedAdmin,
   loginAsSeedRegularUser
 } from '../helpers/auth.helpers'
@@ -227,6 +233,70 @@ describe('Comic type management endpoints', () => {
 
       expect(res.status).toBe(409)
       expect(await storedLabel(id)).toBeDefined()
+    })
+  })
+  describe('GET /comictypes with the cache on', () => {
+    useCache()
+
+    const list = (query: Record<string, string> = {}) =>
+      withCacheStats(() => request(app).get(COMICTYPE_BASE).query(query))
+
+    it('misses on the first read and hits on the second', async () => {
+      const first = await list()
+      const second = await list()
+
+      expect(first.cache).toEqual(CACHE_MISS)
+      expect(second.cache).toEqual(CACHE_HIT)
+      expect(second.res.body).toEqual(first.res.body)
+    })
+
+    it('shows the new label after a PATCH', async () => {
+      const comictype = await seedComictype()
+      const label = `Renamed ${uniq()}`
+      await list()
+      expect((await list()).cache).toEqual(CACHE_HIT)
+
+      const patched = await request(app)
+        .patch(`${COMICTYPE_BASE}/${comictype.id}`)
+        .set('Cookie', adminCookie)
+        .send({ label })
+      const after = await list()
+
+      expect(patched.status).toBe(200)
+      expect(after.cache).toEqual(CACHE_MISS)
+      expect(after.res.body.data).toContainEqual(
+        expect.objectContaining({ id: comictype.id, label })
+      )
+    })
+
+    it('shows the new type after a POST', async () => {
+      const body = validComictypeBody()
+      expect((await list(body)).res.body.data).toEqual([])
+
+      const created = await request(app)
+        .post(COMICTYPE_BASE)
+        .set('Cookie', adminCookie)
+        .send(body)
+      trackCreated(comictypeRepository, created)
+      const after = await list(body)
+
+      expect(created.status).toBe(201)
+      expect(after.cache).toEqual(CACHE_MISS)
+      expect(after.res.body.data).toEqual([expect.objectContaining(body)])
+    })
+
+    it('no longer lists a type after a DELETE', async () => {
+      const { id, label } = await seedComictype()
+      expect((await list({ label })).res.body.data).toHaveLength(1)
+
+      const deleted = await request(app)
+        .delete(`${COMICTYPE_BASE}/${id}`)
+        .set('Cookie', adminCookie)
+      const after = await list({ label })
+
+      expect(deleted.status).toBe(204)
+      expect(after.cache).toEqual(CACHE_MISS)
+      expect(after.res.body.data).toEqual([])
     })
   })
 })
