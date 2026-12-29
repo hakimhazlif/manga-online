@@ -8,6 +8,7 @@
 - [Keys, Versions and Invalidation](#keys-versions-and-invalidation)
 - [Opting a Service In](#opting-a-service-in)
   - [Manga Reads](#manga-reads)
+  - [Chapter Reads](#chapter-reads)
   - [What to Cache](#what-to-cache)
   - [Declaring Dependencies](#declaring-dependencies)
 - [Using the Cache in a Route](#using-the-cache-in-a-route)
@@ -222,6 +223,26 @@ The status list is the same for every user who may read it, and the permission i
 - **`status`** has no write route; `StatusService.update` bumps it. A status changed directly in the database needs a flush.
 - **Views lag.** `views` is a column of the manga row. `incrementBy` does not invalidate, so a cached manga can show a count up to its TTL old (60 s in lists, 5 min by slug or id, +-10 %). This is accepted. Today only chapter views are counted by a route.
 
+### Chapter Reads
+
+`ChapterService` is cached: lists for 60 s, single chapters for 5 min.
+
+| Route                                             | Cached call                 | TTL   |
+| ------------------------------------------------- | --------------------------- | ----- |
+| `GET /manga/slug/:slug/chapters/:chapterSlug`     | `findBySlug` (reader)       | 5 min |
+| `GET /chapters/:id`                               | `readOneBy`                 | 5 min |
+| `GET /manga/slug/:slug/chapters`, `GET /chapters` | `readAll`                   | 60 s  |
+| `GET /manga/slug/:slug/all-chapters`              | `findAllChapters`           | 60 s  |
+| `GET /chapters/recent`                            | `findRecent` (`readManyBy`) | 60 s  |
+
+The two manga routes first resolve the manga with `readOneBySlug`, which is cached too.
+
+- **One reader entry** holds the chapter, its pages, `prevSlug` and `nextSlug`. On a hit, a viewer who already counted costs no database query; a new viewer costs the `views` update only.
+- **`dependsOn: ['page', 'manga']`.** Reads include pages and the manga, and deleting a manga removes its chapters by cascade.
+- **Any chapter write makes every chapter entry stale**, not only the one written: `prevSlug` and `nextSlug` depend on the neighbours. Manga and page writes do the same.
+- **Views are counted outside the cached read**, once per viewer and hour (see [The Views Counter](#the-views-counter)). The reader route and `GET /chapters/:id` share that window. The response adds `1` only when the request was counted, so `views` can lag by up to 5 min.
+- **Not cached:** the dashboard routes (`/chapters/mine`, `/manga/mine/:id/chapters`, `/chapters/:id/pages`) and `/chapters/:id/download`.
+
 ### What to Cache
 
 | Cache                                                                                     | Do not cache                                                                                                                                |
@@ -236,7 +257,7 @@ The status list is the same for every user who may read it, and the permission i
 | Reader (cached)  | `dependsOn`                       | Because its reads include                                       |
 | ---------------- | --------------------------------- | --------------------------------------------------------------- |
 | `MangaService`   | `category`, `status`, `comictype` | the categories and the status (see [Manga Reads](#manga-reads)) |
-| `ChapterService` | `manga`                           | the manga of a chapter                                          |
+| `ChapterService` | `page`, `manga`                   | the pages and the manga (see [Chapter Reads](#chapter-reads))   |
 | `StatusService`  | `manga`                           | the number of manga of each status                              |
 
 A table that is missing from `dependsOn` is the usual cause of stale data. The writing service does **not** need a cache policy: it bumps its version anyway.
@@ -306,7 +327,7 @@ The default model selection is part of the options, so it is part of the key.
 A feature that counts views does it in its own service method, with `incrementBy` (an atomic increment through `IBaseRepository.increment`). The chapter is the reference:
 
 ```ts
-// ChapterController.findOneById
+// ChapterController.findOneById (getBySlug does the same after findBySlug)
 const result = await this.service.readOneBy({ where: { id } /* ... */ })
 
 // Reached only when the chapter exists: readOneBy throws a 404 otherwise
@@ -528,6 +549,20 @@ Measured with Redis `MEMORY USAGE` (Redis 7), Arabic text (2 bytes per letter):
 An empty list takes about 200 bytes. With 1 000-letter summaries, 128 MB holds roughly 2 000 lists of 20, 500 lists of 100 or 40 000 single manga. For example, 2 000 manga read by slug and by id (12 MB), 300 different lists of 20 per minute (17 MB) and 100 category pages of 20 per minute (6 MB) use about 35 MB. These are assumed traffic figures: check them against production.
 
 Old entries stay until their TTL after a write, so heavy editing raises the total for a few minutes. The instance also holds the other cache entries and the view keys. There is no cap on the number of different queries: a client that varies a filter (for example `createdBefore`) on each request can fill the memory, and `allkeys-lru` then evicts other entries. Requests still succeed, but the hit rate drops.
+
+### Chapter entries
+
+Size of the stored value (without Redis overhead):
+
+| Entry                                                | Size         |
+| ---------------------------------------------------- | ------------ |
+| largest reader entry of the seed data                | 1 KB         |
+| reader, 500 pages, `uuid.webp` image names           | 128 KB       |
+| reader, 500 pages, 250-letter Arabic image names     | 358 KB       |
+| list of 100 chapters                                 | 32 KB        |
+| all chapters of a manga, 1 000 / 3 000 (short names) | 320 / 959 KB |
+
+`all-chapters` is not paginated: above about 3 100 chapters with short names (fewer with long names) it passes 1 MB and is read from the database every time.
 
 ## Operations
 
