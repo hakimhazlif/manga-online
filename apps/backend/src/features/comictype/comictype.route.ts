@@ -1,4 +1,5 @@
 import express from 'express'
+import { applyCache } from '../../middlewares/applyCache'
 import { comictypeController } from './comictype.module'
 import {
   applyPagination,
@@ -24,6 +25,7 @@ router
     validateFilterDto(FindComictypeParams),
     applyPagination,
     applySortingParams(comictypeSortingParams),
+    applyCache,
     comictypeController.findAll
   )
   .post(

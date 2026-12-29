@@ -1,4 +1,5 @@
 import express from 'express'
+import { applyCache } from '../../middlewares/applyCache'
 import { categoryController } from './category.module'
 import { CreateCategoryDto } from './dto/create-category.dto'
 import { permissionController } from '../permission/permission.module'
@@ -29,6 +30,7 @@ router
     validateFilterDto(FindCategoryParams),
     applyPagination,
     applySortingParams(categorySotringParams),
+    applyCache,
     categoryController.findAll
   )
   .post(
