@@ -37,7 +37,7 @@ import { transformMangaFilter } from './utils/transformMangaFilter'
 import { applyCache } from '../../middlewares/applyCache'
 import { searchRateLimit } from '../../middlewares/rateLimits/searchRateLimit'
 import { validateSearchQuery } from '../../middlewares/queries/validateSearchQuery'
-import { MangaSlugParam } from './dto/mangaSlug'
+import { MangaChapterSlugParam, MangaSlugParam } from './dto/mangaSlug'
 import { coverImageUploader } from '../../config/instances'
 import { validateOptionalSearch } from '../../middlewares/queries/validateOptionalSearch'
 
@@ -162,7 +162,7 @@ router.get(
 
 router.get(
   '/slug/:slug/chapters/:chapterSlug',
-  validRequiredParams(MangaSlugParam),
+  validRequiredParams(MangaChapterSlugParam),
   mangaController.getMangaByItsSlug,
   chapterController.getBySlug
 )

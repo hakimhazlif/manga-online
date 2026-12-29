@@ -9,3 +9,11 @@ export class MangaSlugParam {
   @Matches(SLUG_PATTERN)
   slug: string
 }
+
+export class MangaChapterSlugParam extends MangaSlugParam {
+  @Expose()
+  @IsNotEmpty()
+  @MaxLength(250)
+  @Matches(SLUG_PATTERN)
+  chapterSlug: string
+}
