@@ -7,6 +7,7 @@
 - [How a Read Works](#how-a-read-works)
 - [Keys, Versions and Invalidation](#keys-versions-and-invalidation)
 - [Opting a Service In](#opting-a-service-in)
+  - [Manga Reads](#manga-reads)
   - [What to Cache](#what-to-cache)
   - [Declaring Dependencies](#declaring-dependencies)
 - [Using the Cache in a Route](#using-the-cache-in-a-route)
@@ -18,6 +19,7 @@
 - [Configuration](#configuration)
   - [Environment Variables](#environment-variables)
   - [The Cache Redis](#the-cache-redis)
+- [Memory](#memory)
 - [Operations](#operations)
 - [Testing](#testing)
 - [Known Limitations](#known-limitations)
@@ -170,7 +172,7 @@ import {
 
 export class MangaService extends BaseService<IManga> {
   protected readonly cachePolicy = cachePolicy({
-    dependsOn: ['author', 'category', 'status', 'comictype'] // tables included in its reads
+    dependsOn: ['category', 'status', 'comictype'] // tables included in its reads
   })
 
   constructor(protected readonly mangaRepository: IBaseRepository<IManga>) {
@@ -202,6 +204,24 @@ The reference data services use `REFERENCE_DATA_POLICY` (one hour):
 
 The status list is the same for every user who may read it, and the permission is checked before the service is called. It has no `applyCache` because its custom read is always cached. The reads with manga counts for the dashboard (`/categories/manage`, `/comictypes/manage`), `GET /comictypes/:id` and `GET /categories/:id/manage` are not cached.
 
+### Manga Reads
+
+`MangaService` is cached: lists for 60 s, single manga for 5 min.
+
+| Route                                | Cached call              | TTL   | Data from                 |
+| ------------------------------------ | ------------------------ | ----- | ------------------------- |
+| `GET /manga`                         | `readAll`                | 60 s  | manga                     |
+| `GET /manga/slug/:slug`              | `readOneBySlug`          | 5 min | manga, categories, status |
+| `GET /manga/id/:id`                  | `readOneById`            | 5 min | manga, categories, status |
+| `GET /categories/:id/manga`          | `findMangaByCategoryId`  | 60 s  | category, manga           |
+| `GET /manga/slug/:slug/chapters` ... | `readOneBySlug` (the id) | 5 min | manga                     |
+
+- **Not cached:** `/manga/search`, `/manga/id/:id/stats`, `/manga/slug/:slug/similar` and the dashboard routes (`/manga/mine...`), which use `MangaService.findAll` with stats and categories.
+- **Invalidation:** `createWithRelations`, `updateWithRelations` (fields, categories, cover) and `deleteById` bump `manga`, also when a cover file step fails after the commit. Category edits, binding and unbinding bump `category`.
+- **`comictype`** data is in none of these responses (only `typeId`, a column of the manga). It is a dependency so that a type edit also refreshes manga reads.
+- **`status`** has no write route; `StatusService.update` bumps it. A status changed directly in the database needs a flush.
+- **Views lag.** `views` is a column of the manga row. `incrementBy` does not invalidate, so a cached manga can show a count up to its TTL old (60 s in lists, 5 min by slug or id, +-10 %). This is accepted. Today only chapter views are counted by a route.
+
 ### What to Cache
 
 | Cache                                                                                     | Do not cache                                                                                                                                |
@@ -213,11 +233,11 @@ The status list is the same for every user who may read it, and the permission i
 
 `dependsOn` lists the tables whose data appears in a service's cached reads, normally through `include`. The **reader** declares it; a writer needs to know nothing: every write bumps the version of its own table, and a reader's keys contain the versions of its dependencies.
 
-| Reader (cached)  | `dependsOn`                                 | Because its reads include                        |
-| ---------------- | ------------------------------------------- | ------------------------------------------------ |
-| `MangaService`   | `author`, `category`, `status`, `comictype` | the author, the categories, the status, the type |
-| `ChapterService` | `manga`                                     | the manga of a chapter                           |
-| `StatusService`  | `manga`                                     | the number of manga of each status               |
+| Reader (cached)  | `dependsOn`                       | Because its reads include                                       |
+| ---------------- | --------------------------------- | --------------------------------------------------------------- |
+| `MangaService`   | `category`, `status`, `comictype` | the categories and the status (see [Manga Reads](#manga-reads)) |
+| `ChapterService` | `manga`                           | the manga of a chapter                                          |
+| `StatusService`  | `manga`                           | the number of manga of each status                              |
 
 A table that is missing from `dependsOn` is the usual cause of stale data. The writing service does **not** need a cache policy: it bumps its version anyway.
 
@@ -455,15 +475,15 @@ For every new instance:
 
 ## Behavior Details
 
-| Behavior             | Detail                                                                                                                     |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Fails open           | Any Redis error (down, timeout, bad data) is logged (one line per 10 seconds) and the request is served from the database  |
-| Single-flight        | Concurrent misses for the same key run the database query once in that process                                             |
-| `null` / `undefined` | Never cached                                                                                                               |
-| Large entries        | Not cached above 1 MB                                                                                                      |
-| Dates                | JSON turns dates into strings; ISO date strings are turned back into `Date`, so a hit looks like a miss                    |
-| User fields          | `applyUserSelection` runs before the key is built, so a cached entity never contains more user data than a normal response |
-| Lazy connection      | Redis is not contacted until the cache is enabled and used for the first time                                              |
+| Behavior             | Detail                                                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Fails open           | Any Redis error (down, timeout, bad data) is logged (one line per 10 seconds) and the request is served from the database        |
+| Single-flight        | Concurrent misses for the same key run the database query once in that process                                                   |
+| `null` / `undefined` | Never cached                                                                                                                     |
+| Large entries        | Not cached above 1 MB                                                                                                            |
+| Dates                | JSON turns dates into strings; strings in the exact `Date.toJSON` format are turned back into `Date`, so a hit looks like a miss |
+| User fields          | `applyUserSelection` runs before the key is built, so a cached entity never contains more user data than a normal response       |
+| Lazy connection      | Redis is not contacted until the cache is enabled and used for the first time                                                    |
 
 ## Configuration
 
@@ -492,6 +512,22 @@ Sharing one instance forces a bad compromise: either the queue keys can be evict
 ```bash
 docker compose up -d redis-cache
 ```
+
+## Memory
+
+Keys have a fixed size (about 110 bytes): the query is hashed, so a long filter value cannot make a long key. Two equal queries share one key whatever the parameter order, and parameters the DTO does not declare are dropped.
+
+Measured with Redis `MEMORY USAGE` (Redis 7), Arabic text (2 bytes per letter):
+
+| Entry                  | Seed data | 1 000-letter summaries | 5 000-letter summaries |
+| ---------------------- | --------- | ---------------------- | ---------------------- |
+| one manga (slug or id) | 1 KB      | 3 KB                   | 12 KB                  |
+| list of 20             | 10 KB     | 56 KB                  | 224 KB                 |
+| list of 100            | 28 KB     | 256 KB                 | not cached (over 1 MB) |
+
+An empty list takes about 200 bytes. With 1 000-letter summaries, 128 MB holds roughly 2 000 lists of 20, 500 lists of 100 or 40 000 single manga. For example, 2 000 manga read by slug and by id (12 MB), 300 different lists of 20 per minute (17 MB) and 100 category pages of 20 per minute (6 MB) use about 35 MB. These are assumed traffic figures: check them against production.
+
+Old entries stay until their TTL after a write, so heavy editing raises the total for a few minutes. The instance also holds the other cache entries and the view keys. There is no cap on the number of different queries: a client that varies a filter (for example `createdBefore`) on each request can fill the memory, and `allkeys-lru` then evicts other entries. Requests still succeed, but the hit rate drops.
 
 ## Operations
 
