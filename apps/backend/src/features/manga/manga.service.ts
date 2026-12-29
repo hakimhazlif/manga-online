@@ -24,6 +24,7 @@ import { ICategory } from '../category/category.interface'
 import { categorySelector } from '../../adapters/prisma/selectors/category.selector'
 import AppError from '../../utils/error/AppError'
 import { escapeLike } from '../../utils/escapeLike'
+import { cachePolicy } from '../../core/cache/cachePolicy'
 import { IComictype } from '../comictype/comictype.interface'
 import {
   coverPath,
@@ -38,6 +39,13 @@ import { ViewCounter } from '../../core/cache/viewCounter'
 // TODO: imporve filter of query parameters, pass a callback. use explicity instead of implicity
 
 export class MangaService extends BaseService<IManga> {
+  // The reads by slug and id include the categories and the status.
+  // `views` does not invalidate: a cached count lags by up to the TTL.
+  protected readonly cachePolicy = cachePolicy({
+    listTtl: 60,
+    oneTtl: 300,
+    dependsOn: ['category', 'status', 'comictype']
+  })
   selectManga: SelectConfig<IManga>
   constructor(
     protected readonly mangaRepository: IBaseRepository<IManga>,
@@ -340,7 +348,10 @@ export class MangaService extends BaseService<IManga> {
       orderBy
     }
 
-    return await this.cached('one', options, async () => {
+    // `byCategory` keeps these entries apart from those of `readAll`
+    const params = { byCategory: categoryId, ...options }
+
+    return await this.cached('list', params, async () => {
       const category = await this.categoryRepository.findOne({
         where: { id: categoryId },
         select: { ...categorySelector, ...commonSelector }
@@ -419,9 +430,12 @@ export class MangaService extends BaseService<IManga> {
       throw error
     }
 
-    if (tempCover) await this.publishOrDropCover(tempCover, created)
-
-    await this.invalidateCache()
+    // The manga is committed: a failing cover step must not skip invalidation
+    try {
+      if (tempCover) await this.publishOrDropCover(tempCover, created)
+    } finally {
+      await this.invalidateCache()
+    }
 
     return await this.findOneById(created.id, { include: { categories: true } })
   }
@@ -483,16 +497,19 @@ export class MangaService extends BaseService<IManga> {
     }
 
     // Files change only after the commit: a rollback must keep the old cover.
-    if (tempCover) {
-      await this.publishOrDropCover(tempCover, { id, slug })
-      if (slugChanged) await removeFile(coverPath(current.slug))
-    } else if (removeCover) {
-      await removeFile(coverPath(current.slug))
-    } else if (slugChanged) {
-      await moveCover(current.slug, slug)
+    // The update is committed: a failing file step must not skip invalidation.
+    try {
+      if (tempCover) {
+        await this.publishOrDropCover(tempCover, { id, slug })
+        if (slugChanged) await removeFile(coverPath(current.slug))
+      } else if (removeCover) {
+        await removeFile(coverPath(current.slug))
+      } else if (slugChanged) {
+        await moveCover(current.slug, slug)
+      }
+    } finally {
+      await this.invalidateCache()
     }
-
-    await this.invalidateCache()
 
     return await this.findOneById(id, { include: { categories: true } })
   }
