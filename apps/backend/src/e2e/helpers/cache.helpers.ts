@@ -1,16 +1,20 @@
 import { cacheService } from '../../config/cache'
 
+type FlushableCache = Pick<typeof cacheService, 'flush' | 'stats'>
+
 /**
  * Empties the cache and fails if Redis cannot be reached. The store connects
  * lazily and has no offline queue, so the first commands can fail: retry them.
  */
-export async function flushCache(): Promise<void> {
+export async function flushCache(
+  cache: FlushableCache = cacheService
+): Promise<void> {
   for (let attempt = 0; attempt < 50; attempt++) {
-    const { errors } = cacheService.stats()
+    const { errors } = cache.stats()
 
-    await cacheService.flush()
+    await cache.flush()
 
-    if (cacheService.stats().errors === errors) return
+    if (cache.stats().errors === errors) return
 
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
@@ -32,7 +36,7 @@ export function useCache(): void {
     expect(cacheService.isEnabled).toBe(true)
   })
 
-  beforeEach(flushCache)
+  beforeEach(() => flushCache())
 
   afterAll(async () => {
     await flushCache()

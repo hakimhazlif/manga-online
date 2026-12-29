@@ -1,7 +1,7 @@
 import request from 'supertest'
 import { randomUUID } from 'crypto'
 import { app } from '../../app'
-import { viewCounter } from '../../config/cache'
+import { cacheService, viewCounter } from '../../config/cache'
 import { clearMailQueue } from '../setup/waitForMailJob'
 import {
   CHAPTER_BASE,
@@ -759,10 +759,18 @@ describe('Chapter read endpoints', () => {
     })
 
     describe('views counter', () => {
-      // These tests count every read: keep deduplication off with the cache on too
-      const wasEnabled = viewCounter.isEnabled
-      beforeAll(() => viewCounter.setEnabled(false))
-      afterAll(() => viewCounter.setEnabled(wasEnabled))
+      // These tests count every read and expect the new number at once: keep
+      // deduplication and the data cache off with the whole suite cached too
+      const wasCounting = viewCounter.isEnabled
+      const wasCaching = cacheService.isEnabled
+      beforeAll(() => {
+        viewCounter.setEnabled(false)
+        cacheService.setEnabled(false)
+      })
+      afterAll(() => {
+        viewCounter.setEnabled(wasCounting)
+        cacheService.setEnabled(wasCaching)
+      })
 
       // ASSUMPTION: the views deduplication is off in e2e (CACHE_ENABLED=false),
       // so every read counts. The deduplication has its own describe below.
