@@ -10,8 +10,11 @@ import { comictypeSelector } from '../../adapters/prisma/selectors/comictype.sel
 import { commonSelector } from '../../adapters/prisma/selectors/common.selector'
 import { Op } from '../../core/constants/Operators'
 import { WhereCondition } from '../../core/ports/RepositoryOptions'
+import { REFERENCE_DATA_POLICY } from '../../core/cache/cachePolicy'
 
 export class ComictypeService extends BaseService<IComictype> {
+  protected readonly cachePolicy = REFERENCE_DATA_POLICY
+
   constructor(
     protected readonly comictypeRepository: IBaseRepository<IComictype>,
     private readonly mangaRepository: IBaseRepository<IManga>

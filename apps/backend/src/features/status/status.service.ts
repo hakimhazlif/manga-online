@@ -5,8 +5,18 @@ import { SelectConfig } from '../../core/ports/RepositoryOptions'
 import { commonSelector } from '../../adapters/prisma/selectors/common.selector'
 import { statusSelector } from '../../adapters/prisma/selectors/status.selector'
 import { PrismaClient } from '../../../prisma/generated/prisma'
+import {
+  CachePolicy,
+  REFERENCE_DATA_POLICY
+} from '../../core/cache/cachePolicy'
 
 export class StatusService extends BaseService<IStatus> {
+  // `findStatuses` counts the manga of each status
+  protected readonly cachePolicy: CachePolicy = {
+    ...REFERENCE_DATA_POLICY,
+    dependsOn: ['manga']
+  }
+
   constructor(
     protected readonly statusRepository: IBaseRepository<IStatus>,
     private readonly prisma: PrismaClient

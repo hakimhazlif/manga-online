@@ -13,8 +13,11 @@ import { PaginationParams } from '../../common/pagination.params'
 import { SortingParams } from '../../common/sorting.params'
 import { Op } from '../../core/constants/Operators'
 import AppError from '../../utils/error/AppError'
+import { REFERENCE_DATA_POLICY } from '../../core/cache/cachePolicy'
 
 export class CategoryService extends BaseService<ICategory> {
+  protected readonly cachePolicy = REFERENCE_DATA_POLICY
+
   constructor(
     protected readonly categoryRepository: IBaseRepository<ICategory>,
     private readonly categoryMangaRepository: IBaseRepository<ICategoryManga>,
