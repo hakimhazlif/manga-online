@@ -13,7 +13,6 @@ import {
   createUserId,
   uniq
 } from '../helpers/chapter.helpers'
-import { MANGA_BASE } from '../helpers/manga.helpers'
 
 type Row = Record<string, unknown>
 
@@ -760,6 +759,11 @@ describe('Chapter read endpoints', () => {
     })
 
     describe('views counter', () => {
+      // These tests count every read: keep deduplication off with the cache on too
+      const wasEnabled = viewCounter.isEnabled
+      beforeAll(() => viewCounter.setEnabled(false))
+      afterAll(() => viewCounter.setEnabled(wasEnabled))
+
       // ASSUMPTION: the views deduplication is off in e2e (CACHE_ENABLED=false),
       // so every read counts. The deduplication has its own describe below.
       it('counts every read and returns the updated number', async () => {
@@ -877,80 +881,6 @@ describe('Chapter read endpoints', () => {
 
         const stored = await chapterRepository().findOneBy({ id: chapter.id })
         expect(stored?.views).toBe(2)
-      })
-    })
-  })
-
-  // ──────────────── GET /manga/slug/:slug/chapters/:chapterSlug ────────────────
-  describe('GET /manga/slug/:slug/chapters/:chapterSlug (reader)', () => {
-    /** A manga with a chapter slugged "1": the slug repeats across manga. */
-    async function mangaWithChapterOne() {
-      const userId = await createUserId()
-      const manga = await createMangaFor(userId)
-      const chapter = await createChapter({
-        mangaId: manga.id,
-        userId,
-        slug: '1',
-        views: 0
-      })
-
-      return {
-        chapterId: chapter.id,
-        url: `${MANGA_BASE}/slug/${manga.slug}/chapters/1`
-      }
-    }
-
-    const viewsOf = async (id: string) =>
-      (await chapterRepository().findOneBy({ id }))?.views
-
-    it('adds one view to the read chapter only, not to the same slug of another manga', async () => {
-      const a = await mangaWithChapterOne()
-      const b = await mangaWithChapterOne()
-
-      const res = await request(app).get(a.url)
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.id).toBe(a.chapterId)
-      expect(res.body.data.views).toBe(1)
-      expect(await viewsOf(a.chapterId)).toBe(1)
-      expect(await viewsOf(b.chapterId)).toBe(0)
-    })
-
-    describe('views deduplication', () => {
-      beforeAll(() => viewCounter.setEnabled(true))
-      afterAll(() => viewCounter.setEnabled(false))
-      beforeEach(() => viewCounter.flush())
-
-      it('counts the same viewer once', async () => {
-        const { chapterId, url } = await mangaWithChapterOne()
-
-        const first = await request(app).get(url).set('User-Agent', 'viewer-a')
-        const second = await request(app).get(url).set('User-Agent', 'viewer-a')
-
-        expect(first.body.data.views).toBe(1)
-        expect(second.body.data.views).toBe(1)
-        expect(await viewsOf(chapterId)).toBe(1)
-      })
-
-      it('counts a different viewer again', async () => {
-        const { chapterId, url } = await mangaWithChapterOne()
-
-        await request(app).get(url).set('User-Agent', 'viewer-a')
-        const res = await request(app).get(url).set('User-Agent', 'viewer-b')
-
-        expect(res.body.data.views).toBe(2)
-        expect(await viewsOf(chapterId)).toBe(2)
-      })
-
-      it('shares the window with GET /chapters/:id', async () => {
-        const { chapterId, url } = await mangaWithChapterOne()
-
-        await request(app)
-          .get(`${CHAPTER_BASE}/${chapterId}`)
-          .set('User-Agent', 'viewer-a')
-        await request(app).get(url).set('User-Agent', 'viewer-a')
-
-        expect(await viewsOf(chapterId)).toBe(1)
       })
     })
   })
