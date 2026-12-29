@@ -15,6 +15,7 @@ import { pageSelector } from '../../adapters/prisma/selectors/page.selector'
 import { Op } from '../../core/constants/Operators'
 import { ViewCounter } from '../../core/cache/viewCounter'
 import { escapeLike } from '../../utils/escapeLike'
+import { cachePolicy } from '../../core/cache/cachePolicy'
 import path from 'path'
 import { Readable } from 'stream'
 import AppError from '../../utils/error/AppError'
@@ -54,6 +55,12 @@ const PAGES_TRANSACTION: TransactionRunOptions = {
 const SLUG_SHIFT = 1_000_000
 
 export class ChapterService extends BaseService<IChapter> {
+  // Reads include the pages and the manga. `views` does not invalidate
+  protected readonly cachePolicy = cachePolicy({
+    listTtl: 60,
+    oneTtl: 300,
+    dependsOn: ['page', 'manga']
+  })
   selectChapter: SelectConfig<IChapter>
   constructor(
     protected readonly chapterRepository: IBaseRepository<IChapter>,
@@ -101,7 +108,17 @@ export class ChapterService extends BaseService<IChapter> {
     })
   }
 
+  /**
+   * The chapter of the reader: its pages and the slugs around it. Cached, so
+   * it must not count a view. Any chapter write makes it stale.
+   */
   async findBySlug(slug: string, mangaId: string) {
+    return await this.cached('one', { slug, mangaId, kind: 'reader' }, () =>
+      this.loadBySlug(slug, mangaId)
+    )
+  }
+
+  private async loadBySlug(slug: string, mangaId: string) {
     const selectChapterWithPages: SelectConfig<IChapter> = {
       ...this.selectChapter,
       pages: { ...pageSelector, ...commonSelector }
@@ -161,11 +178,13 @@ export class ChapterService extends BaseService<IChapter> {
   }
 
   async findAllChapters(mangaId: string): Promise<IChapter[]> {
-    return await this.chapterRepository.find({
-      select: this.selectChapter,
-      where: { mangaId },
-      orderBy: { number: 'ASC' }
-    })
+    return await this.cached('list', { mangaId, kind: 'all' }, () =>
+      this.chapterRepository.find({
+        select: this.selectChapter,
+        where: { mangaId },
+        orderBy: { number: 'ASC' }
+      })
+    )
 
     // const result = await this.ormModule.sqlQuery(
     //   `
@@ -430,19 +449,14 @@ export class ChapterService extends BaseService<IChapter> {
     const from = chapterDirectory(current.manga.slug, current.slug)
     const to = chapterDirectory(current.manga.slug, slug)
 
-    const moved = await moveChapterDirectory(from, to)
+    await moveChapterDirectory(from, to)
 
     try {
       return await this.update({ where: { id }, update })
     } catch (error) {
-      // A concurrent request may own the target folder if nothing was moved here.
-      if (moved)
-        await moveChapterDirectory(to, from).catch((moveError) =>
-          console.error(
-            '[pages] could not restore the chapter folder',
-            moveError
-          )
-        )
+      await moveChapterDirectory(to, from).catch((moveError) =>
+        console.error('[pages] could not restore the chapter folder', moveError)
+      )
       throw error
     }
   }
