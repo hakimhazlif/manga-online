@@ -160,14 +160,14 @@ export class ConfirmSignupTemplate implements MailTemplate {
 
 ### Building the Links
 
-`buildMailUrl(path, query)` creates the link of a mail. It starts from the `CLIENT_URL` environment variable (the address of the front end), appends the path and encodes the query string, so an address such as `a+b@example.com` arrives intact:
+`buildMailUrl(path, query)` creates the link of a mail. It starts from the `CLIENT_URL` environment variable (the address of the front end; the first one when it lists several), appends the path and encodes the query string, so an address such as `a+b@example.com` arrives intact:
 
 ```ts
 export function buildMailUrl(
   path: string, // no leading slash, e.g. 'password-reset/TOKEN'
   query: Record<string, string | null | undefined> = {}
 ): string {
-  const base = process.env.CLIENT_URL
+  const [base] = parseClientUrls(process.env.CLIENT_URL)
 
   if (!base) throw new Error('CLIENT_URL is not set')
 
