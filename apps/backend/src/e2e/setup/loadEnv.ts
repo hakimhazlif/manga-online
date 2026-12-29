@@ -13,7 +13,13 @@ import * as path from 'path'
  * in different processes, env vars don't cross that boundary. Both need
  * to load .env.e2e independently, doing different jobs.
  */
+// A value set in the shell wins over the file, so the whole suite can run with
+// the cache on: `CACHE_ENABLED=true npm run test:e2e`
+const cacheEnabled = process.env.CACHE_ENABLED
+
 dotenv.config({
   path: path.resolve(__dirname, '../../../.env.e2e'),
   override: true
 })
+
+if (cacheEnabled !== undefined) process.env.CACHE_ENABLED = cacheEnabled

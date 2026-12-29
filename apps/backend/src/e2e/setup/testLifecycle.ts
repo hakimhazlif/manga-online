@@ -2,6 +2,13 @@ import { PrismaManager } from '../../adapters/prisma/prisma.manager'
 import { cacheService, viewCounter } from '../../config/cache'
 import { RedisManager } from '../../config/redisManager'
 import { mailWorker } from '../../queue/mail.worker'
+import { flushCache } from '../helpers/cache.helpers'
+
+// Helpers and cleanups write through repositories, which do not invalidate. With
+// the cache on for the whole run, a test must not read an earlier test's entries
+beforeEach(async () => {
+  if (cacheService.isEnabled) await flushCache()
+})
 
 afterAll(async () => {
   await mailWorker.close()
