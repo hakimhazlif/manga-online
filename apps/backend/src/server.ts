@@ -1,13 +1,17 @@
+// Must stay first: it stops the process before anything connects
+import './config/bootstrap'
 import { PrismaManager } from './adapters/prisma/prisma.manager'
 import { io, server } from './app'
 import { Config } from './config/config'
 import { RedisManager } from './config/redisManager'
 import { mailWorker } from './queue/mail.worker'
+import { Server } from 'http'
 
 const config = Config.getInstance()
 const port = config.port || 3000
 const clientUrl = config.clientUrl || `http://localhost:${port}`
 
+let httpServer: Server
 let shuttingDown = false
 
 /** Listens only once the database answers. */
@@ -29,7 +33,7 @@ async function start(): Promise<void> {
 
   if (shuttingDown) return
 
-  server.listen(port, () => {
+  httpServer = server.listen(port, () => {
     console.log(`Server is running on ${clientUrl}`)
   })
 }
@@ -58,9 +62,9 @@ async function gracefulShutdown(
     await new Promise<void>((resolve) => io.close(() => resolve()))
 
     // Stop accepting new HTTP connections; resolves once in-flight requests finish and existing connections close.
-    if (server.listening) {
+    if (httpServer.listening) {
       await new Promise<void>((resolve, reject) => {
-        server.close((err) => (err ? reject(err) : resolve()))
+        httpServer.close((err) => (err ? reject(err) : resolve()))
       })
     }
 
