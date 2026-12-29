@@ -9,6 +9,7 @@
 - [Opting a Service In](#opting-a-service-in)
   - [Manga Reads](#manga-reads)
   - [Chapter Reads](#chapter-reads)
+  - [Permission Lookup](#permission-lookup)
   - [What to Cache](#what-to-cache)
   - [Declaring Dependencies](#declaring-dependencies)
 - [Using the Cache in a Route](#using-the-cache-in-a-route)
@@ -243,6 +244,16 @@ The two manga routes first resolve the manga with `readOneBySlug`, which is cach
 - **Views are counted outside the cached read**, once per viewer and hour (see [The Views Counter](#the-views-counter)). The reader route and `GET /chapters/:id` share that window. The response adds `1` only when the request was counted, so `views` can lag by up to 5 min.
 - **Not cached:** the dashboard routes (`/chapters/mine`, `/manga/mine/:id/chapters`, `/chapters/:id/pages`) and `/chapters/:id/download`.
 
+### Permission Lookup
+
+`restrictTo` calls `PermissionsService.isRoleHasPermissions` on every protected request of a user who is not an Admin. The result is cached per role and set of permission names (sorted, so their order does not matter), for 5 min. A hit saves two queries. The user lookup of `authProtect` is **not** cached: bans, password changes and a change of the user's role apply at once.
+
+- **A refusal is cached too**, so a grant must invalidate as much as a revoke.
+- **Grant and revoke apply on the next request.** The bind routes write through `PermissionRoleService` (`createOne`, `deleteBy`), which bumps `permission_role`. `dependsOn: ['permission_role', 'roles']` also covers a role removed through `RolesService`, whose links go by cascade.
+- **Same cache for** `grantedPermissions`, `GET /permissions` and `GET /permissions/role/:role`.
+- **Changes made outside the services do not invalidate:** the migration scripts (`migratePermissions.ts`, `migratePermissionRoles.ts`), a Prisma migration that inserts or removes rows, or manual SQL. Flush the cache afterwards (see [Operations](#operations)); until then the old answer can last 5 min.
+- **A failed invalidation** (Redis unreachable during the bind or unbind, then back) can keep a revoked permission for up to 5 min. This is why the TTL is shorter than `REFERENCE_DATA_POLICY`.
+
 ### What to Cache
 
 | Cache                                                                                     | Do not cache                                                                                                                                |
@@ -254,11 +265,12 @@ The two manga routes first resolve the manga with `readOneBySlug`, which is cach
 
 `dependsOn` lists the tables whose data appears in a service's cached reads, normally through `include`. The **reader** declares it; a writer needs to know nothing: every write bumps the version of its own table, and a reader's keys contain the versions of its dependencies.
 
-| Reader (cached)  | `dependsOn`                       | Because its reads include                                       |
-| ---------------- | --------------------------------- | --------------------------------------------------------------- |
-| `MangaService`   | `category`, `status`, `comictype` | the categories and the status (see [Manga Reads](#manga-reads)) |
-| `ChapterService` | `page`, `manga`                   | the pages and the manga (see [Chapter Reads](#chapter-reads))   |
-| `StatusService`  | `manga`                           | the number of manga of each status                              |
+| Reader (cached)      | `dependsOn`                       | Because its reads include                                       |
+| -------------------- | --------------------------------- | --------------------------------------------------------------- |
+| `MangaService`       | `category`, `status`, `comictype` | the categories and the status (see [Manga Reads](#manga-reads)) |
+| `ChapterService`     | `page`, `manga`                   | the pages and the manga (see [Chapter Reads](#chapter-reads))   |
+| `PermissionsService` | `permission_role`, `roles`        | the links between roles and permissions                         |
+| `StatusService`      | `manga`                           | the number of manga of each status                              |
 
 A table that is missing from `dependsOn` is the usual cause of stale data. The writing service does **not** need a cache policy: it bumps its version anyway.
 
