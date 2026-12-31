@@ -2,7 +2,7 @@
 
 import SubmitionButton from '@/components/ui/buttons/SubmitionButton';
 import TextArea from '@/components/ui/inputs/TextArea';
-import { MAX_BIO_LENGTH } from '@/constants/lengths';
+import { MAX_BIO_LENGTH } from '@/features/user/utils/fieldLengths.constant';
 import { BioFormData, bioSchema } from '@/features/user/schemas/bioSchema';
 import { useAppDispatch, useAppSelector } from '@/hooks/globalState.hook';
 import { user } from '@/store/slices/user.slice';
