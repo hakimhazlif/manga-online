@@ -75,8 +75,8 @@ COPY --from=build /app/packages/contracts/dist ./packages/contracts/dist
 COPY --from=build /app/apps/backend/dist ./apps/backend/dist
 COPY apps/backend/package.json ./apps/backend/package.json
 WORKDIR /app/apps/backend
-# Page images and covers are written to ./public/img (MANGA_IMAGES_ROOT). Mount a named volume here; it keeps the ownership set below.
-RUN mkdir -p public/img/manga && chown -R node:node public
+# Every upload is written under ./public (UPLOADS_DIR). Mount one named volume on /app/public; it keeps the ownership set below.
+RUN mkdir -p public/img/manga public/img/users public/img/comments && chown -R node:node public
 USER node
 EXPOSE 8500
 # Liveness only: a database outage must not get the container restarted. Traffic is gated by GET /ready.

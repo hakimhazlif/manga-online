@@ -237,7 +237,7 @@ src/
 
 ### `loadEnv.ts`
 
-Listed in `setupFiles`, so it runs inside every test file's environment before the file's own imports. It loads `.env.e2e`; only `CACHE_ENABLED` set in the shell wins over the file. The seed and reset scripts import it first as well. See [Why the Environment Is Loaded Per File](#why-the-environment-is-loaded-per-file).
+Listed in `setupFiles`, so it runs inside every test file's environment before the file's own imports. It loads `.env.e2e`; only `CACHE_ENABLED` set in the shell wins over the file. When `UPLOADS_DIR` is not set, it points it at `manga-online-e2e-uploads` in the system temporary directory, so tests never write to `public/`; `testLifecycle.ts` creates its subdirectories. The seed and reset scripts import it first as well. See [Why the Environment Is Loaded Per File](#why-the-environment-is-loaded-per-file).
 
 ### `assertE2eDatabase.ts`
 
