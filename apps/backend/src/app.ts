@@ -15,6 +15,7 @@ import bookmarkRouter from './features/bookmark/bookmark.route'
 import favoriteRouter from './features/favorite/favorite.route'
 import ratingRouter from './features/rating/rating.route'
 import dashboardRouter from './features/dashboard/dashboard.route'
+import healthRouter from './features/health/health.route'
 import globalErrorHandler from './controllers/error.controller'
 import AppError from './utils/error/AppError'
 import cors from 'cors'
@@ -45,7 +46,10 @@ const { allowedOrigins } = Config.getInstance()
 
 app.set('trust proxy', 1)
 
-// First, so that every request gets an id and one line
+// Before everything else: probes need no CORS, rate limit or request log
+app.use(healthRouter)
+
+// Then, so that every request gets an id and one line
 app.use(createRequestLogger())
 
 const { window } = new JSDOM('')

@@ -59,6 +59,11 @@ export abstract class BaseCacheService {
     }
   }
 
+  /** Rejects when the store does not answer. Used by the readiness check. */
+  async ping(): Promise<void> {
+    await this.getStore().get(`${this.prefix}:ping`)
+  }
+
   async close(): Promise<void> {
     const store = this.store
     this.store = null
