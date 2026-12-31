@@ -23,7 +23,7 @@
 
 ## Overview
 
-The application sends e-mails for account confirmation, password reset and e-mail change. Sending is **asynchronous**: a request handler never talks to an SMTP server. It adds a job to a **mail queue** (BullMQ on Redis) and answers the client immediately; a **worker** takes the job, renders a Pug template and sends the message.
+The application sends e-mails for account confirmation, password reset and e-mail change. Sending is **asynchronous**: a request handler never talks to an SMTP server. It adds a job to a **mail queue** (BullMQ on Redis) and answers the client immediately; a **worker**, normally a process of its own, takes the job, renders a Pug template and sends the message.
 
 This keeps requests fast, survives SMTP outages (jobs are retried), and lets the end-to-end tests read the tokens straight from the queue.
 
@@ -51,16 +51,18 @@ sequenceDiagram
 
 ## Components
 
-| Part            | File                              | Responsibility                                                                                                                                                                |
-| --------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Mail`          | `src/utils/mail/Mail.ts`          | Singleton that wraps the nodemailer transporter; `send(html, email, subject)`                                                                                                 |
-| `MailProcessor` | `src/utils/mail/MailProcessor.ts` | Renders the Pug template and sends the result; `sendMail(template)` chooses the template class                                                                                |
-| Templates       | `src/utils/mail/MailTemplate.ts`  | The `TemplateNames` enum, the `MailTemplate` interface and one class per mail                                                                                                 |
-| Link builder    | `src/utils/mail/buildMailUrl.ts`  | Builds the link of a mail from `CLIENT_URL` and URL-encodes the query string                                                                                                  |
-| Queue           | `src/queue/mail.queue.ts`         | The `mailQueue`, the job data type and the retry options                                                                                                                      |
-| Worker          | `src/queue/mail.worker.ts`        | The `mailWorker`, which processes the jobs                                                                                                                                    |
-| Failure handler | `callFailedEvent`                 | Rolls a user's token back when a job fails for good; attached in `app.ts` with `mailWorker.on('failed', callFailedEvent)` (see [Retries and Rollback](#retries-and-rollback)) |
-| Pug files       | `src/view/email/`                 | The HTML of every mail (`baseEmail.pug` is the layout)                                                                                                                        |
+| Part            | File                              | Responsibility                                                                                                            |
+| --------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `Mail`          | `src/utils/mail/Mail.ts`          | Singleton that wraps the nodemailer transporter; `send(html, email, subject)`                                             |
+| `MailProcessor` | `src/utils/mail/MailProcessor.ts` | Renders the Pug template and sends the result; `sendMail(template)` chooses the template class                            |
+| Templates       | `src/utils/mail/MailTemplate.ts`  | The `TemplateNames` enum, the `MailTemplate` interface and one class per mail                                             |
+| Link builder    | `src/utils/mail/buildMailUrl.ts`  | Builds the link of a mail from `CLIENT_URL` and URL-encodes the query string                                              |
+| Queue           | `src/queue/mail.queue.ts`         | The `mailQueue`, the job data type and the retry options                                                                  |
+| Worker          | `src/queue/mail.worker.ts`        | `createMailWorker()`, the worker that processes the jobs                                                                  |
+| Starter         | `src/queue/startMailWorker.ts`    | `startMailWorker()`: creates the worker and attaches its `completed` and `failed` listeners                               |
+| Worker process  | `src/worker.ts`                   | Entry point of the worker when it runs on its own                                                                         |
+| Failure handler | `src/queue/failedEvent.ts`        | `callFailedEvent` rolls a user's token back when a job fails for good (see [Retries and Rollback](#retries-and-rollback)) |
+| Pug files       | `src/view/email/`                 | The HTML of every mail (`baseEmail.pug` is the layout)                                                                    |
 
 ## The Mail Queue
 
@@ -91,13 +93,13 @@ Everything the worker needs travels inside the job, so the worker does not query
 
 ### Retries and Rollback
 
-When sending fails, BullMQ retries the job according to the options above. `app.ts` registers `mailWorker.on('failed', callFailedEvent)`. The event fires after **every** failed attempt, and `callFailedEvent(job, err)` does nothing more than log it until the **final** attempt. Then it applies `job.data.resetOnFailure` to the user identified by `job.data.userId`, so the user is not left with a token whose mail never arrived (for example a pending password-reset token).
+When sending fails, BullMQ retries the job according to the options above. `startMailWorker()` registers `mailWorker.on('failed', callFailedEvent)`. The event fires after **every** failed attempt, and `callFailedEvent(job, err)` does nothing more than log it until the **final** attempt. Then it applies `job.data.resetOnFailure` to the user identified by `job.data.userId`, so the user is not left with a token whose mail never arrived (for example a pending password-reset token).
 
 The handler applies `resetOnFailure` **blindly**: it does not need to know which flow the job belongs to, only what to write back. The handler that creates the job decides that value.
 
 ## The Mail Worker
 
-`mail.worker.ts` creates the `mailWorker` when the module is imported:
+`createMailWorker()` in `mail.worker.ts` creates the worker. Importing the module starts nothing.
 
 | Setting        | Value                                                                                                               |
 | -------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -107,23 +109,40 @@ The handler applies `resetOnFailure` **blindly**: it does not need to know which
 
 ### Starting and Stopping
 
-The worker has no script of its own: it runs **inside the API process**.
+The worker runs as **its own process** (`src/worker.ts`), so sending mail does not compete with HTTP requests for the event loop, and it can be restarted without touching the API.
 
-| File        | What it does with the worker                                                                                                                                                          |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app.ts`    | Imports `mailWorker` (importing `mail.worker.ts` creates it) and attaches its listeners: `completed` logs `Mail job <id> completed (<template>)`, and `failed` runs `callFailedEvent` |
-| `server.ts` | Imports `mailWorker` to close it during the graceful shutdown                                                                                                                         |
+| Command                | What it starts                                             |
+| ---------------------- | ---------------------------------------------------------- |
+| `npm run dev:worker`   | The worker from the TypeScript source, reloaded by nodemon |
+| `npm run start:worker` | The compiled worker (`dist/src/worker.js`); build it first |
 
-So `npm run dev`, `npm start` and the other start scripts start the API and the worker together. If several instances of the application run, each one has a worker and BullMQ shares the jobs between them.
+The worker needs the same environment as the API (it runs the same startup checks) and the same Redis and database.
 
-**Graceful shutdown.** `server.ts` runs the same sequence on `SIGTERM`, `SIGINT`, an uncaught exception and an unhandled rejection:
+**Embedded worker.** As a convenience in development, the API can run the worker inside its own process:
+
+| `EMBEDDED_WORKER` | Effect                                                          |
+| ----------------- | --------------------------------------------------------------- |
+| `true`            | `server.ts` also starts the worker                              |
+| `false`           | The API only queues the jobs; a worker process has to send them |
+| unset             | `false` when `NODE_ENV` is `production` (or unset), else `true` |
+
+So `npm run dev` alone still sends mail. **In production, run `start:worker` next to the API**, or no mail goes out: jobs stay `waiting` in Redis until a worker starts. Any number of workers, embedded or not, may run; BullMQ shares the jobs between them. The Docker Compose setup has a `worker` service (see `deploy/README.md`).
+
+**Graceful shutdown of the worker process.** On `SIGTERM`, `SIGINT`, an uncaught exception or an unhandled rejection, `worker.ts`:
+
+1. `mailWorker.close()`: stops taking new jobs and finishes the ones in progress, **before** the database goes away, because the rollback-on-failure path needs it;
+2. disconnects Prisma;
+3. closes Redis;
+4. exits with code `0` after a signal and `1` after an error. If the shutdown fails or takes longer than 10 seconds, it also exits with code 1.
+
+**Graceful shutdown of the API.** `server.ts` runs the same sequence on the same events:
 
 1. close Socket.IO;
 2. stop the HTTP server (in-flight requests finish);
-3. `mailWorker.close()`: stop taking new jobs and finish the ones in progress, **before** the database goes away, because the rollback-on-failure path needs it;
+3. `mailWorker.close()`, only with an embedded worker;
 4. disconnect Prisma;
 5. close Redis;
-6. exit with code `0` after `SIGTERM` or `SIGINT`, and with code `1` after an uncaught exception or an unhandled rejection. If the shutdown fails or takes longer than 10 seconds, the process also exits with code 1.
+6. exit, with the same codes and time limit as above.
 
 Shutting down on an unhandled rejection is deliberate: since Node 15 that error crashes the process by default, and the handler only makes the crash graceful.
 
@@ -293,7 +312,7 @@ block content
 ## Mail in End-to-End Tests
 
 - `Mail` uses nodemailer's `jsonTransport` when `NODE_ENV` is `e2e`, so no SMTP server is involved and `e2e.env` needs no mail settings. Jobs complete quickly and deterministically.
-- The worker runs **inside the test process**, exactly as in the application: it starts when a test file imports `app`, which imports `mail.worker.ts`. `testLifecycle.ts` closes it in its global `afterAll`.
+- The worker runs **inside the test process**: `app` starts none, so `testLifecycle.ts` calls `startMailWorker()` for every test file and closes the worker in its global `afterAll`. `EMBEDDED_WORKER` does not change this.
 - Tests read the jobs with `waitForMailJob(predicate)`. Only **completed** jobs are inspected, and the job data contains the raw `token`, which the test then uses (for example in `PATCH /confirm-signup/:token`).
 - A user can have several jobs (a verification mail, then a reset mail), so a predicate must check the `template` as well as the `email`.
 - `CLIENT_URL` must be set in `e2e.env`: the template classes build their links with it even though nothing is sent.
@@ -303,15 +322,15 @@ See [End-to-End Testing](./end-to-end-testing.md).
 
 ## Troubleshooting
 
-| Symptom                                            | Likely cause                                                                                                                                         |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No mail arrives in development                     | The worker is not running, Redis is down, or the `EMAIL_*` settings are wrong. Look for `Mail job <id> failed (attempt n/3, <template>)` in the logs |
-| A job stays in the queue and is never processed    | The application process is not running, or `mail.worker.ts` was not imported (`app.ts` imports it). In a test, the file did not import `app`         |
-| The user keeps a reset token after the mail failed | The failure handler did not run or `resetOnFailure` was not set by the handler that queued the job                                                   |
-| The link in the mail opens the wrong site          | `CLIENT_URL` points to the wrong address                                                                                                             |
-| The job fails with `CLIENT_URL is not set`         | Add `CLIENT_URL` to `.env` (and to `e2e.env` for the tests)                                                                                          |
-| An e2e test times out in `waitForMailJob`          | The predicate matches another template or e-mail, or the worker did not start (see [End-to-End Testing](./end-to-end-testing.md#troubleshooting))    |
-| `Cannot find <name>.pug`                           | The Pug file name does not match the `template` property of the class                                                                                |
+| Symptom                                            | Likely cause                                                                                                                                                                                                |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No mail arrives in development                     | The worker is not running (`EMBEDDED_WORKER=false` without `npm run dev:worker`), Redis is down, or the `EMAIL_*` settings are wrong. Look for `Mail job <id> failed (attempt n/3, <template>)` in the logs |
+| A job stays in the queue and is never processed    | No worker is running: start `npm run start:worker` (or `dev:worker`), or set `EMBEDDED_WORKER=true`                                                                                                         |
+| The user keeps a reset token after the mail failed | The failure handler did not run or `resetOnFailure` was not set by the handler that queued the job                                                                                                          |
+| The link in the mail opens the wrong site          | `CLIENT_URL` points to the wrong address                                                                                                                                                                    |
+| The job fails with `CLIENT_URL is not set`         | Add `CLIENT_URL` to `.env` (and to `e2e.env` for the tests)                                                                                                                                                 |
+| An e2e test times out in `waitForMailJob`          | The predicate matches another template or e-mail, or the worker did not start (see [End-to-End Testing](./end-to-end-testing.md#troubleshooting))                                                           |
+| `Cannot find <name>.pug`                           | The Pug file name does not match the `template` property of the class                                                                                                                                       |
 
 ## Summary
 

@@ -217,6 +217,7 @@ Notes:
 | `DOCKER_IP`                                                                  | Docker               | The address the PostgreSQL and MySQL ports are bound to                                                                    | Keep `127.0.0.1`; never expose the databases publicly                                                                                                      |
 | `REDIS_PASSWORD`                                                             | Docker               | Password of the Redis container                                                                                            | Use a strong, different password in production                                                                                                             |
 | `REDIS_URL`                                                                  | Yes                  | Redis connection URL (the mail queue)                                                                                      | Local: host port `6380`. Production: the URL of the production Redis                                                                                       |
+| `EMBEDDED_WORKER`                                                            | No                   | `true` also runs the mail worker inside the API process, `false` does not                                                  | Unset: `false` in production, `true` otherwise                                                                                                             |
 | `CACHE_ENABLED`                                                              | No                   | `true` turns the cache on; anything else (or unset) leaves it off                                                          | `true` in development and production; `false` in the e2e tests by default                                                                                  |
 | `CACHE_REDIS_URL`                                                            | When the cache is on | URL of the Redis dedicated to the cache (see [Caching](./docs/cache.md))                                                   | Local: host port `6382`. Production: a separate Redis with `allkeys-lru`                                                                                   |
 | `CACHE_REDIS_PASSWORD`                                                       | Docker               | Password of the `redis-cache` container                                                                                    | Use a strong password in production                                                                                                                        |
@@ -402,6 +403,8 @@ npm run test:e2e
 | Run      | `npm start`                           | Runs the compiled build (`node dist/server.js`); run `npm run build` first                               |
 | Run      | `npm run start:prod`                  | Starts the server with `NODE_ENV=production` (from the TypeScript source)                                |
 | Run      | `npm run start:e2e`                   | Starts the server with `NODE_ENV=e2e`, for trying the application manually against the e2e services      |
+| Run      | `npm run dev:worker`                  | Starts the mail worker on its own with automatic reload                                                  |
+| Run      | `npm run start:worker`                | Runs the compiled mail worker (`node dist/src/worker.js`)                                                |
 | Build    | `npm run build`                       | Compiles TypeScript to JavaScript in `dist/` (`tsc`)                                                     |
 | Quality  | `npm run lint`                        | Checks the code with ESLint                                                                              |
 | Quality  | `npm run lint:fix`                    | Checks the code and fixes what can be fixed automatically                                                |
@@ -483,12 +486,12 @@ Without such a location in front of a production instance, set `SERVE_STATIC=tru
 
 ## Testing
 
-| Command                                   | What it runs                                          | Needs                                              |
-| ----------------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
-| `npm test`                                | Unit tests (`*.spec.ts`, next to the files they test) | Nothing                                            |
+| Command                                   | What it runs                                          | Needs                                             |
+| ----------------------------------------- | ----------------------------------------------------- | ------------------------------------------------- |
+| `npm test`                                | Unit tests (`*.spec.ts`, next to the files they test) | Nothing                                           |
 | `npm run test:e2e`                        | End-to-end tests (`src/e2e/**/*.e2e.spec.ts`)         | `e2e.env`, `postgres-e2e` and `redis-e2e` running |
-| `npm run test:e2e:auth`                   | The e2e tests of one feature folder                   | The same as above                                  |
-| `npm run test:e2e:argument -- -t "reset"` | E2E tests filtered by a Jest argument                 | The same as above                                  |
+| `npm run test:e2e:auth`                   | The e2e tests of one feature folder                   | The same as above                                 |
+| `npm run test:e2e:argument -- -t "reset"` | E2E tests filtered by a Jest argument                 | The same as above                                 |
 
 ```bash
 # run the e2e tests
@@ -562,7 +565,7 @@ npm run start:prod
 
 ## Mail
 
-E-mails (account confirmation, password reset, e-mail change) are sent **asynchronously**: a request handler adds a job to the mail queue (BullMQ on Redis) and a worker renders a Pug template and sends the message, so sending an e-mail never blocks a request. The worker runs inside the API process: `app.ts` starts it and `server.ts` closes it during the graceful shutdown.
+E-mails (account confirmation, password reset, e-mail change) are sent **asynchronously**: a request handler adds a job to the mail queue (BullMQ on Redis) and a worker renders a Pug template and sends the message, so sending an e-mail never blocks a request. The worker is its own process (`npm run dev:worker`, or `npm run start:worker` for the build). Outside production the API also runs it by default (`EMBEDDED_WORKER`), so `npm run dev` alone sends mail; **in production start the worker next to the API**.
 
 | Part             | Location          | Notes                                                                                                               |
 | ---------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------- |

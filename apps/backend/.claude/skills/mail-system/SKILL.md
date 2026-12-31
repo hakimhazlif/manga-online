@@ -13,7 +13,9 @@ description: Add or modify asynchronous email flows using the project's BullMQ, 
 - Build links with `buildMailUrl`, preserving the `TOKEN` placeholder convention and encoded query parameters. Do not construct frontend URLs ad hoc.
 - Set `resetOnFailure` to the exact user-field update needed if delivery permanently fails. Do not omit rollback for token-based flows.
 - Preserve queue retry/backoff and retention settings unless explicitly required.
-- The worker runs in the API process. Preserve its import/listener wiring and graceful shutdown order; close it before Prisma and Redis.
+- The worker is its own process (`src/worker.ts`; `npm run dev:worker` / `start:worker`). `EMBEDDED_WORKER=true` (default outside production) also runs it in the API process, from `server.ts`.
+- Start it only through `startMailWorker()`, which attaches the listeners; do not import a running worker in `app.ts`.
+- Stop it with `SIGTERM` or `SIGINT`. Keep the shutdown order: close the worker before Prisma and Redis, with the 10-second force exit.
 - Preserve environment transports: production SMTP, development SMTP, and e2e `jsonTransport`.
-- E2E tests inspect completed jobs with `waitForMailJob`; match both recipient and template. Ensure `CLIENT_URL` is set in every environment that builds links, including `e2e.env`.
+- E2E tests inspect completed jobs with `waitForMailJob`; match both recipient and template. Ensure `CLIENT_URL` is set in every environment that builds links, including `.env.e2e`.
 - Do not log or expose raw tokens or sensitive mail payloads unnecessarily.
