@@ -33,6 +33,7 @@ A REST API for a manga reading website: manga, chapters and pages, authors and c
   - [`.env.e2e`](#enve2e)
 - [Docker Setup](#docker-setup)
 - [Scripts](#scripts)
+- [Health Checks](#health-checks)
 - [Testing](#testing)
 - [Production Build](#production-build)
 - [Mail](#mail)
@@ -206,6 +207,7 @@ Notes:
 | Variable                                                                     | Required             | Description                                                                                                                | Development vs production                                                                                                                                  |
 | ---------------------------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NODE_ENV`                                                                   | Yes                  | Environment mode: `development`, `production`, `e2e` or `test`. Missing or unknown: the server does not start              | `start:prod` sets `production` and the e2e scripts set `e2e`. In production (and `e2e`) the error handler hides unexpected errors behind a generic message |
+| `SHUTDOWN_DRAIN_SECONDS`                                                     | No                   | Seconds between `/ready` failing and the server closing (see [Health Checks](#health-checks))                              | Default `5`; `0` makes Ctrl+C immediate locally                                                                                                            |
 | `LOG_LEVEL`                                                                  | No                   | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` (see [Logging](./docs/logging.md))                          | Default: `info` in production, `debug` in development, `warn` in e2e, `silent` in unit tests                                                               |
 | `PORT`                                                                       | Yes                  | The port the server listens on                                                                                             | Any free port locally; the port your server or proxy expects in production                                                                                 |
 | `CLIENT_URL`                                                                 | Yes                  | Front-end URL, or several separated by commas. CORS (HTTP and Socket.IO) allows only these; e-mail links use the first one | `http://localhost:3000` locally; the public front-end address in production                                                                                |
@@ -412,6 +414,41 @@ npm run test:e2e
 | Database | `npm run migrate:dev -- <name>`       | Creates and applies a Prisma migration; the migration name is required                                   |
 | Database | `npm run migrate:uuid`                | Migrates the legacy MySQL data to PostgreSQL with UUIDs (see [Data Migration](./docs/data-migration.md)) |
 | Database | `npm run seed:mysql`                  | Loads the legacy SQL files into MySQL; add `-- --clean` to drop every table first                        |
+
+## Health Checks
+
+Both routes are public, outside `/api/v4`, and have no rate limit or request log.
+
+`GET /health` says the process is alive. It checks nothing else and always answers `200`:
+
+```json
+{ "status": "ok" }
+```
+
+`GET /ready` says whether the instance can serve traffic. It checks PostgreSQL (`SELECT 1`), the Redis of the mail queue (`PING`), the uploads directory `public/img/manga` (exists and writable) and the cache Redis, each with a 1 s timeout:
+
+```json
+{
+  "status": "ok",
+  "checks": {
+    "database": "ok",
+    "queue": "ok",
+    "uploads": "ok",
+    "cache": "ok"
+  }
+}
+```
+
+| HTTP  | `status`        | When                                                                                  |
+| ----- | --------------- | ------------------------------------------------------------------------------------- |
+| `200` | `ok`            | All checks pass. `cache` is `disabled` when `CACHE_ENABLED` is not `true`             |
+| `200` | `degraded`      | Only the cache Redis fails (`"cache": "fail"`): requests are answered by the database |
+| `503` | `unavailable`   | `database`, `queue` or `uploads` is `"fail"`. The cause is in the logs only           |
+| `503` | `shutting_down` | The server received a stop signal. The body has no `checks`                           |
+
+On `SIGTERM` or `SIGINT`, `/ready` fails at once, the server keeps serving for `SHUTDOWN_DRAIN_SECONDS` (default 5), then closes. It forces the exit 10 s after that, so give the process manager at least that long (`stop_grace_period: 20s` in Compose).
+
+Use `/health` to decide about restarts and `/ready` to route traffic. nginx open source does not probe upstreams by itself, so `/ready` is for the deployment script or an external monitor. It queries the services on each call: consider restricting it to internal addresses in nginx.
 
 ## Testing
 
