@@ -67,6 +67,10 @@ services:
       contracts:
         condition: service_healthy
 
+  # In dev the backend runs the worker itself (EMBEDDED_WORKER), so the separate service stays off.
+  worker:
+    profiles: ['separate-worker']
+
   frontend:
     build:
       context: ..

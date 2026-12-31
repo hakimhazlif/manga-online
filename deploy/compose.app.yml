@@ -18,7 +18,7 @@ services:
     image: ${BACKEND_IMAGE:?set BACKEND_IMAGE}
     restart: unless-stopped
     env_file: ${BACKEND_ENV_FILE:?set BACKEND_ENV_FILE}
-    environment:
+    environment: &backend-environment
       NODE_ENV: production
       PORT: '8500'
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
@@ -44,6 +44,26 @@ services:
       timeout: 5s
       start_period: 40s
       retries: 5
+    stop_grace_period: 15s
+    networks: [internal]
+
+  # Sends the queued e-mails. Same image and settings as the API, which runs no worker in production.
+  worker:
+    image: ${BACKEND_IMAGE:?set BACKEND_IMAGE}
+    command: ['node', 'dist/src/worker.js']
+    restart: unless-stopped
+    env_file: ${BACKEND_ENV_FILE:?set BACKEND_ENV_FILE}
+    environment: *backend-environment
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+    # The image checks the API port, which the worker does not open.
+    healthcheck:
+      disable: true
     stop_grace_period: 15s
     networks: [internal]
 

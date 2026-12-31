@@ -5,7 +5,7 @@ Docker Compose files and the nginx configuration for dev, test and prod. The roo
 ```
 deploy/
 ├── compose.base.yml     Postgres, Redis (queue), Redis (cache): the same in every environment
-├── compose.app.yml      migrate job, backend, frontend, nginx: the same wiring in every environment
+├── compose.app.yml      migrate job, backend, mail worker, frontend, nginx: the same wiring in every environment
 ├── compose.dev.yml      dev: builds the dev targets, mounts the source, contracts watcher, published ports
 ├── compose.test.yml     test: builds the runner targets, tmpfs data
 ├── compose.prod.yml     prod: pulls the images, log limits, the published port
@@ -17,7 +17,7 @@ deploy/
 
 Run every command from this directory. `make config` renders all three environments to catch YAML and variable errors without starting anything.
 
-Service names are part of the contract between the files: `postgres`, `redis`, `redis-cache`, `backend` (port 8500), `frontend` (port 3000), `nginx`. The frontend image has `http://backend:8500` built into its rewrites, so do not rename `backend`.
+Service names are part of the contract between the files: `postgres`, `redis`, `redis-cache`, `backend` (port 8500), `worker`, `frontend` (port 3000), `nginx`. The frontend image has `http://backend:8500` built into its rewrites, so do not rename `backend`.
 
 nginx routing (`nginx/templates/default.conf.template`):
 
@@ -25,4 +25,6 @@ nginx routing (`nginx/templates/default.conf.template`):
 - `/img/` is served from the read-only `media` volume; a missing file falls back to the backend
 - `/_next/static/` and everything else go to the frontend
 
-Start order: Postgres and Redis healthy, then `migrate` (runs `prisma migrate deploy` once), then `backend`, then `frontend`, then `nginx`.
+Start order: Postgres and Redis healthy, then `migrate` (runs `prisma migrate deploy` once), then `backend`, then `frontend`, then `nginx`. The `worker` starts after `migrate` and the two Redis, independently of the `backend`.
+
+The `worker` sends the queued e-mails; it is the backend image started with `node dist/src/worker.js`. Restart it alone with `docker compose ... restart worker`. In dev it is off (profile `separate-worker`) because the backend runs the worker itself.
