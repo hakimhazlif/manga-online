@@ -8,6 +8,9 @@ import { handleWhereConditionNotFoundError } from '../adapters/prisma/error/hand
 import { handleForeignKeyConstraintError } from '../adapters/prisma/error/handleForeignKey.error'
 import { handleInvalidValueError } from '../adapters/prisma/error/handleInvalidValue.error'
 import { handleMulterError } from '../utils/error/handleMulter.error'
+import { logger } from '../config/logger'
+
+const log = logger.child({ context: 'error-handler' })
 
 const handleJWTError = () =>
   new AppError('الرمز المميز غير صالح: رجاء سجل دخولك مجددا', 401)
@@ -31,8 +34,6 @@ const sendErrorProd = (err: HttpError, res: Response) => {
       message: err.message
     })
   else {
-    console.log('ERROR:', err)
-
     res.status(500).json({
       status: 'error',
       message: 'ثمة خطأ وقع'
@@ -50,8 +51,6 @@ export default (
   err.status = err.status || 'error'
   let error = { ...err }
   error.message = err.message // I have to add this because I send error from userService
-
-  console.log('ERROR:', error)
 
   switch (error.code) {
     case 'P2000': {
@@ -93,4 +92,10 @@ export default (
   } else {
     sendErrorDev(err, res)
   }
+
+  // The level follows the status that was sent: a Prisma error becomes a 4xx
+  log[res.statusCode >= 500 ? 'error' : 'info'](
+    { err, statusCode: res.statusCode, reqId: req.id },
+    `request failed: ${err.message}`
+  )
 }

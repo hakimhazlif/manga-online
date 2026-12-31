@@ -32,11 +32,21 @@ import { callFailedEvent } from './queue/failedEvent'
 import { mailWorker } from './queue/mail.worker'
 import { Config } from './config/config'
 import { createCorsOptions } from './config/cors'
+import { logger } from './config/logger'
+import {
+  bindRequestContext,
+  createRequestLogger
+} from './middlewares/requests/requestLogger'
+
+const socketLog = logger.child({ context: 'socket' })
 
 const app = express()
 const { allowedOrigins } = Config.getInstance()
 
 app.set('trust proxy', 1)
+
+// First, so that every request gets an id and one line
+app.use(createRequestLogger())
 
 const { window } = new JSDOM('')
 const DOMPurify = createDOMPurify(window)
@@ -71,6 +81,7 @@ app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ extended: true, limit: '10mb' }))
 
 app.use(cookieParser())
+app.use(bindRequestContext)
 
 app.use((req: Request, res: Response, next: NextFunction) => {
   const sanitize = (obj: any) => {
@@ -112,40 +123,43 @@ app.get('/img/manga/:slug/cover.webp', (req, res) => {
 })
 
 io.on('connection', (socket: Socket) => {
-  console.log('User connected:', socket.id)
+  socketLog.debug(`User connected: ${socket.id}`)
 
   const routes = ['manga', 'chapter', 'post']
 
   routes.forEach((route) => {
     socket.on(`join_${route}_comments_room`, (referneceId: string) => {
       socket.join(`comments_${referneceId}`)
-      console.log(`User ${socket.id} joined comment ${referneceId}`)
+      socketLog.debug(`User ${socket.id} joined comment ${referneceId}`)
     })
 
     socket.on(`leave_${route}_comments_room`, (referenceId: string) => {
       socket.leave(`comments_${referenceId}`)
-      console.log(`User ${socket.id} left comment ${referenceId}`)
+      socketLog.debug(`User ${socket.id} left comment ${referenceId}`)
     })
   })
 
   socket.on(`join_comment_replies_room`, (parentId: string) => {
     socket.join(`comments_${parentId}`)
-    console.log(`User ${socket.id} joined comment ${parentId}`)
+    socketLog.debug(`User ${socket.id} joined comment ${parentId}`)
   })
 
   socket.on(`leave_comment_replies_room`, (parentId: string) => {
     socket.leave(`comments_${parentId}`)
-    console.log(`User ${socket.id} left comment ${parentId}`)
+    socketLog.debug(`User ${socket.id} left comment ${parentId}`)
   })
 
   socket.on('disconnect', () => {
-    console.log('User disconnected:', socket.id)
+    socketLog.debug(`User disconnected: ${socket.id}`)
   })
 })
 
 // message queue
 mailWorker.on('completed', (job) => {
-  console.log(`Mail job ${job.id} completed (${job.data.template})`)
+  logger.info(
+    { context: 'queue', jobId: job.id, template: job.data.template },
+    `Mail job ${job.id} completed (${job.data.template})`
+  )
 })
 
 mailWorker.on('failed', callFailedEvent)
