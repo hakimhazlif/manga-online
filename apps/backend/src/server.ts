@@ -5,7 +5,7 @@ import { PrismaManager } from './adapters/prisma/prisma.manager'
 import { io, server } from './app'
 import { Config } from './config/config'
 import { RedisManager } from './config/redisManager'
-import { mailWorker } from './queue/mail.worker'
+import { startMailWorker } from './queue/startMailWorker'
 import { Server } from 'http'
 import { logger } from './config/logger'
 import { isShuttingDown, setShuttingDown } from './features/health/health.state'
@@ -26,6 +26,9 @@ try {
 }
 
 let httpServer: Server
+// Set only with EMBEDDED_WORKER: otherwise `worker.ts` sends the mail
+let mailWorker: ReturnType<typeof startMailWorker> | undefined
+let shuttingDown = false
 
 /** Listens only once the database answers. */
 async function start(): Promise<void> {
@@ -45,6 +48,11 @@ async function start(): Promise<void> {
   }
 
   if (isShuttingDown()) return
+
+  if (config.embeddedWorker) {
+    mailWorker = startMailWorker()
+    console.log('Mail worker is running inside the API process')
+  }
 
   httpServer = server.listen(port, () => {
     log.info(`Server is running on ${clientUrl}`)
@@ -86,11 +94,11 @@ async function gracefulShutdown(
       })
     }
 
-    // the worker should
+    // An embedded worker should
     // stop pulling new jobs and finish whatever it's mid-processing BEFORE
     // the DB connection it might need (for the rollback-on-failure path)
     // goes away.
-    await mailWorker.close()
+    await mailWorker?.close()
 
     await PrismaManager.getInstance().disconnect()
     await RedisManager.getInstance().close()

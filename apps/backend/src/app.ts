@@ -28,8 +28,6 @@ import helmet from 'helmet'
 import http from 'http'
 import { Socket, Server } from 'socket.io'
 import rateLimit from 'express-rate-limit'
-import { callFailedEvent } from './queue/failedEvent'
-import { mailWorker } from './queue/mail.worker'
 import { Config } from './config/config'
 import { createCorsOptions } from './config/cors'
 import { logger } from './config/logger'
@@ -157,16 +155,6 @@ io.on('connection', (socket: Socket) => {
     socketLog.debug(`User disconnected: ${socket.id}`)
   })
 })
-
-// message queue
-mailWorker.on('completed', (job) => {
-  logger.info(
-    { context: 'queue', jobId: job.id, template: job.data.template },
-    `Mail job ${job.id} completed (${job.data.template})`
-  )
-})
-
-mailWorker.on('failed', callFailedEvent)
 
 app.set('io', io)
 

@@ -5,9 +5,9 @@ import { MailProcessor } from '../utils/mail/MailProcessor'
 import { RedisManager } from '../config/redisManager'
 import { logger } from '../config/logger'
 
+export const workerLog = logger.child({ context: 'queue' })
+
 /**
- * SEPARATE ENTRY POINT — not imported by app.ts/server.ts.
- *
  * Deliberately does NOT import UserComposer/UserService/AuthService or
  * anything else from the HTTP/controller layer — only PrismaManager +
  * PrismaRepositoryAdapter directly. This keeps the worker process lean
@@ -15,32 +15,26 @@ import { logger } from '../config/logger'
  * targeted field update on the rare permanent-failure path, not the
  * full business-logic/validation surface the service layer provides
  * for HTTP requests.
+ *
+ * Importing this module starts nothing: call `startMailWorker()`.
  */
+export const createMailWorker = (): Worker<MailJobData> =>
+  new Worker<MailJobData>(
+    MAIL_QUEUE_NAME,
+    async (job: Job<MailJobData>) => {
+      const { username, email, pendingEmail, token, template } = job.data
 
-// Constructed once, reused across every job — same singleton pattern
-// PrismaManager already uses elsewhere in this codebase.
+      const user = { username, email, pendingEmail } as UserResponseDto
 
-export const mailWorker = new Worker<MailJobData>(
-  MAIL_QUEUE_NAME,
-  async (job: Job<MailJobData>) => {
-    const { username, email, pendingEmail, token, template } = job.data
-
-    const user = { username, email, pendingEmail } as UserResponseDto
-
-    const processor = new MailProcessor(user, token)
-    await processor.sendMail(template)
-  },
-  {
-    connection: RedisManager.getInstance().getConnection(),
-    // Tune this against your mail provider's actual send-rate limit
-    // (Brevo, in this case) — too high and the provider starts
-    // rejecting/throttling sends, which just produces MORE retries and
-    // failures, working against the point of this setting.
-    concurrency: 5
-  }
-)
-
-// Without a listener BullMQ prints the errors as plain text itself
-mailWorker.on('error', (err) =>
-  logger.error({ context: 'queue', err }, 'mailWorker error')
-)
+      const processor = new MailProcessor(user, token)
+      await processor.sendMail(template)
+    },
+    {
+      connection: RedisManager.getInstance().getConnection(),
+      // Tune this against your mail provider's actual send-rate limit
+      // (Brevo, in this case) — too high and the provider starts
+      // rejecting/throttling sends, which just produces MORE retries and
+      // failures, working against the point of this setting.
+      concurrency: 5
+    }
+  )
