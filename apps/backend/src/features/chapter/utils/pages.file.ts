@@ -3,17 +3,10 @@ import { randomUUID } from 'crypto'
 import { mkdir, rename, rm, unlink } from 'fs/promises'
 import sharp from 'sharp'
 import AppError from '../../../utils/error/AppError'
-import { isPathSegment } from '../../../utils/isPathSegment'
 import { logger } from '../../../config/logger'
+import { MANGA_IMAGES_ROOT, resolveInside } from '../../../config/storage'
 
 const log = logger.child({ context: 'pages' })
-
-export const MANGA_IMAGES_ROOT = path.join(
-  process.cwd(),
-  'public',
-  'img',
-  'manga'
-)
 
 /** Mirrors `@ArrayMaxSize(500)` of `CreateChapterDto`. */
 export const MAX_CHAPTER_PAGES = 500
@@ -38,13 +31,9 @@ export const chapterDirectory = (
   mangaSlug: string,
   chapterSlug: string
 ): string => {
-  if (!isPathSegment(mangaSlug) || !isPathSegment(chapterSlug))
-    throw new AppError('مسار صور الفصل غير صالح', 400)
+  const directory = resolveInside(MANGA_IMAGES_ROOT, mangaSlug, chapterSlug)
 
-  const directory = path.resolve(MANGA_IMAGES_ROOT, mangaSlug, chapterSlug)
-
-  if (!directory.startsWith(MANGA_IMAGES_ROOT + path.sep))
-    throw new AppError('مسار صور الفصل غير صالح', 400)
+  if (!directory) throw new AppError('مسار صور الفصل غير صالح', 400)
 
   return directory
 }
@@ -115,19 +104,17 @@ export const removeChapterDirectory = async (
 
 /**
  * Renames a chapter folder. A missing source folder is not an error
- * (the chapter may have external pages only). Returns whether a folder moved,
- * so that only a real move is ever undone.
+ * (the chapter may have external pages only).
  */
 export const moveChapterDirectory = async (
   from: string,
   to: string
-): Promise<boolean> => {
+): Promise<void> => {
   try {
     await rename(from, to)
-    return true
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException
-    if (code === 'ENOENT') return false
+    if (code === 'ENOENT') return
     if (code === 'ENOTEMPTY' || code === 'EEXIST')
       throw new AppError('يوجد مجلد صور بهذا المعرّف مسبقا', 409)
     throw error

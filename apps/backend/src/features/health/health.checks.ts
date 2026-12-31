@@ -5,7 +5,7 @@ import { PrismaManager } from '../../adapters/prisma/prisma.manager'
 import { cacheService } from '../../config/cache'
 import { logger } from '../../config/logger'
 import { RedisManager } from '../../config/redisManager'
-import { MANGA_IMAGES_ROOT } from '../chapter/utils/pages.file'
+import { UPLOAD_DIRECTORIES } from '../../config/storage'
 
 const log = logger.child({ context: 'health' })
 
@@ -29,10 +29,12 @@ export const checks = {
   },
 
   async uploads(): Promise<void> {
-    if (!(await stat(MANGA_IMAGES_ROOT)).isDirectory())
-      throw new Error('The uploads path is not a directory')
+    for (const directory of UPLOAD_DIRECTORIES) {
+      if (!(await stat(directory)).isDirectory())
+        throw new Error('The uploads path is not a directory')
 
-    await access(MANGA_IMAGES_ROOT, constants.W_OK)
+      await access(directory, constants.W_OK)
+    }
   },
 
   async cache(): Promise<void> {

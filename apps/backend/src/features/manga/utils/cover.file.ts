@@ -3,11 +3,8 @@ import { randomUUID } from 'crypto'
 import { mkdir, rename, unlink } from 'fs/promises'
 import sharp from 'sharp'
 import AppError from '../../../utils/error/AppError'
-import { isPathSegment } from '../../../utils/isPathSegment'
-import {
-  MANGA_IMAGES_ROOT,
-  MISSING_FILE_CODES
-} from '../../chapter/utils/pages.file'
+import { MISSING_FILE_CODES } from '../../chapter/utils/pages.file'
+import { MANGA_IMAGES_ROOT, resolveInside } from '../../../config/storage'
 import { logger } from '../../../config/logger'
 
 const log = logger.child({ context: 'cover' })
@@ -19,13 +16,9 @@ const COVER_MAX_WIDTH = 700
 
 /** The manga folder, shared with chapter folders. Guards against traversal. */
 export const mangaDirectory = (mangaSlug: string): string => {
-  if (!isPathSegment(mangaSlug))
-    throw new AppError('مسار غلاف المانجا غير صالح', 400)
+  const directory = resolveInside(MANGA_IMAGES_ROOT, mangaSlug)
 
-  const directory = path.resolve(MANGA_IMAGES_ROOT, mangaSlug)
-
-  if (!directory.startsWith(MANGA_IMAGES_ROOT + path.sep))
-    throw new AppError('مسار غلاف المانجا غير صالح', 400)
+  if (!directory) throw new AppError('مسار غلاف المانجا غير صالح', 400)
 
   return directory
 }

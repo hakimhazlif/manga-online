@@ -26,13 +26,13 @@ import { readFile } from 'fs/promises'
 import sharp from 'sharp'
 import {
   chapterDirectory,
-  MANGA_IMAGES_ROOT,
   MISSING_FILE_CODES,
   moveChapterDirectory,
   removeChapterDirectory,
   removePageFiles,
   writePageImages
 } from './utils/pages.file'
+import { MANGA_IMAGES_ROOT } from '../../config/storage'
 import { OrmModule } from '../../core/ports/OrmModule'
 import { TransactionRunOptions } from '../../core/ports/transaction'
 import { IManga } from '../manga/manga.interface'

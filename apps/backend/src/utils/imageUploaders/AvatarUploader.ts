@@ -1,4 +1,6 @@
+import path from 'path'
 import sharp from 'sharp'
+import { AVATARS_ROOT } from '../../config/storage'
 import catchAsync from '../catchAsync'
 import { ImageUploader } from './ImageUploader'
 
@@ -14,7 +16,7 @@ export class AvatarUploader extends ImageUploader {
       .resize(400, 400)
       .toFormat('webp')
       .webp({ quality: 70 })
-      .toFile(`public/img/users/${req.file.filename}`)
+      .toFile(path.join(AVATARS_ROOT, req.file.filename))
 
     req.body.avatar = `/img/users/${req.file.filename}`
 

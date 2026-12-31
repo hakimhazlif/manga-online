@@ -1,4 +1,6 @@
+import path from 'path'
 import sharp from 'sharp'
+import { COMMENT_IMAGES_ROOT } from '../../config/storage'
 import catchAsync from '../catchAsync'
 import { ImageUploader } from './ImageUploader'
 
@@ -20,7 +22,7 @@ export class CommentImageUploader extends ImageUploader {
           })
           .toFormat('webp')
           .webp({ quality: 70 })
-          .toFile(`public/img/comments/${filename}`)
+          .toFile(path.join(COMMENT_IMAGES_ROOT, filename))
 
         file.filename = filename
         req.body.newImages.push(`/img/comments/${filename}`)
