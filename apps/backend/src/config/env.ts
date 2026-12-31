@@ -108,6 +108,9 @@ export function validateEnv(env: Env): string[] {
   if (has('LOG_LEVEL') && !LOG_LEVELS.includes(env.LOG_LEVEL as string))
     problems.push(`LOG_LEVEL must be one of: ${LOG_LEVELS.join(', ')}`)
 
+  if (has('SERVE_STATIC') && !['true', 'false'].includes(env.SERVE_STATIC!))
+    problems.push('SERVE_STATIC must be true or false')
+
   // Without the URL the cache would be silently off
   if (env.CACHE_ENABLED === 'true' && !has('CACHE_REDIS_URL'))
     problems.push('CACHE_REDIS_URL is missing (CACHE_ENABLED is true)')

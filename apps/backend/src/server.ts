@@ -9,13 +9,21 @@ import { mailWorker } from './queue/mail.worker'
 import { Server } from 'http'
 import { logger } from './config/logger'
 import { isShuttingDown, setShuttingDown } from './features/health/health.state'
+import { ensureUploadDirectories } from './config/storage'
 
 const log = logger.child({ context: 'server' })
 
 const config = Config.getInstance()
 const port = config.port || 3000
 const clientUrl = config.clientUrl || `http://localhost:${port}`
-// TODO: add to deploy docs that images directory for uploads will be created manually by command in only initial deployment
+
+// Without a writable uploads directory every upload would fail later
+try {
+  ensureUploadDirectories()
+} catch (error) {
+  log.fatal({ err: error }, (error as Error).message)
+  process.exit(1)
+}
 
 let httpServer: Server
 

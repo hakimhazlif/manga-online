@@ -113,3 +113,15 @@ describe('parseAllowedOrigins', () => {
     ).toEqual(['https://a.example.com', 'http://b.example.com:8080'])
   })
 })
+
+describe('validateEnv SERVE_STATIC', () => {
+  const problem = 'SERVE_STATIC must be true or false'
+
+  it.each(['true', 'false', undefined, ''])('accepts %j', (value) => {
+    expect(validateEnv({ SERVE_STATIC: value })).not.toContain(problem)
+  })
+
+  it.each(['yes', '1', 'True'])('rejects %j', (value) => {
+    expect(validateEnv({ SERVE_STATIC: value })).toContain(problem)
+  })
+})
