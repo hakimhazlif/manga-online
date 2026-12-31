@@ -67,7 +67,7 @@ sequenceDiagram
     Dev->>DB: npm run e2e:prepare (migrate, reset, seed)
     Dev->>TF: npm run test:e2e
     loop every *.e2e.spec.ts file
-        TF->>TF: setupFiles loads .env.e2e
+        TF->>TF: setupFiles loads e2e.env
         TF->>TF: setupFilesAfterEnv registers the afterAll cleanup
         TF->>APP: import app
         TF->>APP: beforeAll: log in as seeded users
@@ -92,7 +92,7 @@ sequenceDiagram
 | --- | -------------------- | ----------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Prepare              | `npm run e2e:prepare` (`seed/e2e/seed.ts`)      | once, before the run          | Applies the migrations, empties the tables and seeds the reference data and the sample data (see [The Seeded Data](#the-seeded-data)). `npm run e2e:seed` only seeds |
 | 2   | Start                | `npm run test:e2e`                              | once                          | Sets `NODE_ENV=e2e` and starts Jest with `jest.e2e.config.ts`, `--runInBand` and `--detectOpenHandles`. The config has **no** `globalSetup`                          |
-| 3   | Environment per file | `setup/loadEnv.ts` (`setupFiles`)               | once per test file            | Loads `.env.e2e` **before** the test file imports anything, so the application connects to the e2e database                                                          |
+| 3   | Environment per file | `setup/loadEnv.ts` (`setupFiles`)               | once per test file            | Loads `e2e.env` **before** the test file imports anything, so the application connects to the e2e database                                                          |
 | 4   | Lifecycle per file   | `setup/testLifecycle.ts` (`setupFilesAfterEnv`) | once per test file            | Registers a global `afterAll` that closes the mail worker, the cache, the view counter, Redis and Prisma                                                             |
 | 5   | Imports              | the test file                                   | once per test file            | `import { app } from '../../app'` pulls in `config/ormModule.ts`, which creates the `PrismaManager` as a side effect                                                 |
 | 6   | Logins               | the test file's `beforeAll`                     | once per test file            | `loginAsSeedAdmin()`, `loginAsSeedRegularUser()` or a helper such as `loginAsEditor()` give the cookies the tests send                                               |
@@ -113,7 +113,7 @@ What the database looks like at each point:
 
 ### Why the Environment Is Loaded Per File
 
-`.env.e2e` is loaded by `loadEnv.ts` for **each test file**, before that file's imports resolve. This matters because `config/ormModule.ts` creates the `PrismaManager` the first time it is imported, and the manager reads `DATABASE_URL` at that moment. If the variable is not correct by then, the test would talk to the wrong database. The seed and reset scripts import `loadEnv` as their first line for the same reason.
+`e2e.env` is loaded by `loadEnv.ts` for **each test file**, before that file's imports resolve. This matters because `config/ormModule.ts` creates the `PrismaManager` the first time it is imported, and the manager reads `DATABASE_URL` at that moment. If the variable is not correct by then, the test would talk to the wrong database. The seed and reset scripts import `loadEnv` as their first line for the same reason.
 
 ## Preparing the Environment
 
@@ -143,21 +143,21 @@ Because the volume persists, the seeded data survives between runs: tests remove
 
 ### Environment Variables
 
-The e2e variables live in `.env.e2e` at the project root. The most important one is `DATABASE_URL`, which must point to the e2e container, for example:
+The e2e variables live in `e2e.env` at the project root. The most important one is `DATABASE_URL`, which must point to the e2e container, for example:
 
 ```
 DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5434/app_e2e
 ```
 
-`.env.e2e` also needs `CLIENT_URL` (the mail templates build the links of their e-mails with it, even though nothing is sent), the Redis URL and the throwaway JWT secrets and expirations. Start from `.env.e2e.example`. The cache is off by default (`CACHE_ENABLED=false`) and `CACHE_REDIS_URL` points to database 1 of the e2e Redis, apart from the mail queue; `CACHE_ENABLED=true npm run test:e2e` runs the suite with it on; see [Caching](./cache.md#testing). The search endpoints are rate limited (`SEARCH_RATE_LIMIT`, 30 requests per minute per IP by default): set it to a high value in `.env.e2e` so test runs are not throttled. The `ViewCounter` has its own `enabled` switch (from `CACHE_ENABLED` at startup): in e2e every view is counted, and a test of the deduplication calls `viewCounter.setEnabled(true)` (see [Caching](./cache.md#testing)).
+`e2e.env` also needs `CLIENT_URL` (the mail templates build the links of their e-mails with it, even though nothing is sent), the Redis URL and the throwaway JWT secrets and expirations. Start from `e2e.env.example`. The cache is off by default (`CACHE_ENABLED=false`) and `CACHE_REDIS_URL` points to database 1 of the e2e Redis, apart from the mail queue; `CACHE_ENABLED=true npm run test:e2e` runs the suite with it on; see [Caching](./cache.md#testing). The search endpoints are rate limited (`SEARCH_RATE_LIMIT`, 30 requests per minute per IP by default): set it to a high value in `e2e.env` so test runs are not throttled. The `ViewCounter` has its own `enabled` switch (from `CACHE_ENABLED` at startup): in e2e every view is counted, and a test of the deduplication calls `viewCounter.setEnabled(true)` (see [Caching](./cache.md#testing)).
 
-Two guards protect against pointing the tests at the wrong database: the name of the database in `DATABASE_URL` must contain `e2e`, and the database the client is really connected to must contain `e2e` as well. See [`assertE2eDatabase.ts`](#asserte2edatabasets). They are the last line of defense, so still double-check `.env.e2e`.
+Two guards protect against pointing the tests at the wrong database: the name of the database in `DATABASE_URL` must contain `e2e`, and the database the client is really connected to must contain `e2e` as well. See [`assertE2eDatabase.ts`](#asserte2edatabasets). They are the last line of defense, so still double-check `e2e.env`.
 
 `NODE_ENV=e2e` is set by the npm script. In this mode the global error handler behaves like production: errors that were not created with `AppError` become a generic 500 and no stack trace is sent. See [Error Handling](./error-handling.md#development-vs-production).
 
 ### Redis and the Mail Queue
 
-Features that send mail (sign-up confirmation, password reset) add a job to the **mail queue**, which lives in Redis and is processed by the mail worker (see [Mail System](./mail.md)). Tests read the queue to obtain the verification and reset tokens that a real user would receive by e-mail. The worker starts when `app.ts` imports `mail.worker.ts`, exactly as in the real application, so it runs inside the test process; `testLifecycle.ts` closes it after each test file. In e2e mode the mail transport is nodemailer's `jsonTransport`, which accepts the message and resolves without any network call, so `.env.e2e` needs no SMTP settings and mail jobs complete quickly.
+Features that send mail (sign-up confirmation, password reset) add a job to the **mail queue**, which lives in Redis and is processed by the mail worker (see [Mail System](./mail.md)). Tests read the queue to obtain the verification and reset tokens that a real user would receive by e-mail. The worker starts when `app.ts` imports `mail.worker.ts`, exactly as in the real application, so it runs inside the test process; `testLifecycle.ts` closes it after each test file. In e2e mode the mail transport is nodemailer's `jsonTransport`, which accepts the message and resolves without any network call, so `e2e.env` needs no SMTP settings and mail jobs complete quickly.
 
 The tests must use their **own Redis**, never the development one, because `clearMailQueue()` removes every job (`obliterate({ force: true })`). The e2e Redis is the `redis-e2e` service:
 
@@ -184,7 +184,7 @@ redis-e2e:
     retries: 5
 ```
 
-Start it with `docker compose up -d redis-e2e`, and make sure the Redis settings in `.env.e2e` point to it (host `127.0.0.1`, port `6381`, password `redis_e2e`).
+Start it with `docker compose up -d redis-e2e`, and make sure the Redis settings in `e2e.env` point to it (host `127.0.0.1`, port `6381`, password `redis_e2e`).
 
 ## The Seeded Data
 
@@ -237,7 +237,7 @@ src/
 
 ### `loadEnv.ts`
 
-Listed in `setupFiles`, so it runs inside every test file's environment before the file's own imports. It loads `.env.e2e`; only `CACHE_ENABLED` set in the shell wins over the file. When `UPLOADS_DIR` is not set, it points it at `manga-online-e2e-uploads` in the system temporary directory, so tests never write to `public/`; `testLifecycle.ts` creates its subdirectories. The seed and reset scripts import it first as well. See [Why the Environment Is Loaded Per File](#why-the-environment-is-loaded-per-file).
+Listed in `setupFiles`, so it runs inside every test file's environment before the file's own imports. It loads `e2e.env`; only `CACHE_ENABLED` set in the shell wins over the file. When `UPLOADS_DIR` is not set, it points it at `manga-online-e2e-uploads` in the system temporary directory, so tests never write to `public/`; `testLifecycle.ts` creates its subdirectories. The seed and reset scripts import it first as well. See [Why the Environment Is Loaded Per File](#why-the-environment-is-loaded-per-file).
 
 ### `assertE2eDatabase.ts`
 
@@ -252,7 +252,7 @@ The first check validates the **configuration**; the second validates the **real
 
 ```
 NODE_ENV is "development", expected "e2e". Run tests with npm run test:e2e.
-Database "manga_prod" does not look like the e2e database. Check .env.e2e.
+Database "manga_prod" does not look like the e2e database. Check e2e.env.
 Connected to "manga_prod", which is not an e2e database. Refusing to truncate tables.
 ```
 
@@ -470,7 +470,7 @@ x PATCH /:id › rejects an empty body with 400 (95 ms)
 | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `Login of the seeded user ... failed with <status>`                                                  | The database was not prepared, or was emptied with `e2e:reset` and not seeded again                        | `npm run e2e:prepare`                                                                                                 |
 | `Timed out waiting for a matching mail job`                                                          | The predicate matches the wrong job or no job; the worker is not processing; Redis is down                 | Add `data.template === '...'` to the predicate, check the e-mail address, check that Redis and the worker are running |
-| `NODE_ENV is "...", expected "e2e"` or `Database "..." does not look like the e2e database`          | `.env.e2e` is missing or points to another database, or the tests were not started with `npm run test:e2e` | Fix `DATABASE_URL` in `.env.e2e` and start the tests with `npm run test:e2e`                                          |
+| `NODE_ENV is "...", expected "e2e"` or `Database "..." does not look like the e2e database`          | `e2e.env` is missing or points to another database, or the tests were not started with `npm run test:e2e` | Fix `DATABASE_URL` in `e2e.env` and start the tests with `npm run test:e2e`                                          |
 | `Connected to "...", which is not an e2e database`                                                   | The client connects to a different database than `DATABASE_URL` says                                       | Check which database `PrismaManager` really uses (see the order in which the environment is loaded)                   |
 | Connection refused on port 5434                                                                      | The `postgres-e2e` container is not running or not healthy yet                                             | `docker compose up -d postgres-e2e` and wait for `healthy`                                                            |
 | Jest does not exit / "did not exit one second after the test run"                                    | A resource was opened and never closed                                                                     | Close it in `testLifecycle.ts`; run with `--detectOpenHandles` to find it                                             |
@@ -494,7 +494,7 @@ x PATCH /:id › rejects an empty body with 400 (95 ms)
 - Put repeated steps in `{feature}.helpers.ts`.
 - Be specific in mail predicates (e-mail **and** template).
 - Close every new long-lived resource in `testLifecycle.ts`.
-- Never point `.env.e2e` at a development or production database: `e2e:reset` truncates tables. The guards in `assertE2eDatabase.ts` refuse to run against a database whose name does not contain `e2e`, but they are a safety net, not a replacement for a correct `.env.e2e`.
+- Never point `e2e.env` at a development or production database: `e2e:reset` truncates tables. The guards in `assertE2eDatabase.ts` refuse to run against a database whose name does not contain `e2e`, but they are a safety net, not a replacement for a correct `e2e.env`.
 
 ## Summary
 

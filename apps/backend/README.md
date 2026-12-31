@@ -30,7 +30,7 @@ A REST API for a manga reading website: manga, chapters and pages, authors and c
 - [Databases](#databases)
 - [Environment Variables](#environment-variables)
   - [`.env`](#env)
-  - [`.env.e2e`](#enve2e)
+  - [`e2e.env`](#e2eenv)
 - [Docker Setup](#docker-setup)
 - [Scripts](#scripts)
 - [Health Checks](#health-checks)
@@ -175,7 +175,7 @@ The application uses **PostgreSQL** (through Prisma) with UUID primary keys. **M
 
 ## Environment Variables
 
-The application needs a `.env` file; the end-to-end tests need a `.env.e2e` file. Both are read from the root directory.
+The application needs a `.env` file; the end-to-end tests need a `e2e.env` file. Both are read from the root directory.
 
 ### `.env`
 
@@ -192,7 +192,7 @@ The application needs a `.env` file; the end-to-end tests need a `.env.e2e` file
    node_modules/
    .env*
    !.env.example
-   !.env.e2e.example
+   !.e2e.env.example
    *.log
    ```
 
@@ -239,12 +239,12 @@ Notes:
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USERNAME`, `EMAIL_PASSWORD`               | Development          | SMTP provider used in development mode                                                                                     | Not used in production or in the e2e tests                                                                                                                 |
 | `BREVO_HOST`, `BREVO_PORT`, `BREVO_USERNAME`, `BREVO_PASSWORD`               | Production           | Brevo SMTP provider used in production mode                                                                                | Not used in development or in the e2e tests                                                                                                                |
 
-### `.env.e2e`
+### `e2e.env`
 
-The end-to-end tests read their own file, `.env.e2e`, which points to the **dedicated e2e containers** and uses throwaway secrets. Create it from the committed template:
+The end-to-end tests read their own file, `e2e.env`, which points to the **dedicated e2e containers** and uses throwaway secrets. Create it from the committed template:
 
 ```bash
-cp .env.e2e.example .env.e2e
+cp .e2e.env.example .e2e.env
 ```
 
 ```env
@@ -486,14 +486,14 @@ Without such a location in front of a production instance, set `SERVE_STATIC=tru
 | Command                                   | What it runs                                          | Needs                                              |
 | ----------------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
 | `npm test`                                | Unit tests (`*.spec.ts`, next to the files they test) | Nothing                                            |
-| `npm run test:e2e`                        | End-to-end tests (`src/e2e/**/*.e2e.spec.ts`)         | `.env.e2e`, `postgres-e2e` and `redis-e2e` running |
+| `npm run test:e2e`                        | End-to-end tests (`src/e2e/**/*.e2e.spec.ts`)         | `e2e.env`, `postgres-e2e` and `redis-e2e` running |
 | `npm run test:e2e:auth`                   | The e2e tests of one feature folder                   | The same as above                                  |
 | `npm run test:e2e:argument -- -t "reset"` | E2E tests filtered by a Jest argument                 | The same as above                                  |
 
 ```bash
 # run the e2e tests
 docker compose up -d postgres-e2e redis-e2e
-cp .env.e2e.example .env.e2e      # first time only
+cp e2e.env.example e2e.env      # first time only
 npm run test:e2e
 ```
 

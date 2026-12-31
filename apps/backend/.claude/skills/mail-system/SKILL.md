@@ -15,5 +15,5 @@ description: Add or modify asynchronous email flows using the project's BullMQ, 
 - Preserve queue retry/backoff and retention settings unless explicitly required.
 - The worker runs in the API process. Preserve its import/listener wiring and graceful shutdown order; close it before Prisma and Redis.
 - Preserve environment transports: production SMTP, development SMTP, and e2e `jsonTransport`.
-- E2E tests inspect completed jobs with `waitForMailJob`; match both recipient and template. Ensure `CLIENT_URL` is set in every environment that builds links, including `.env.e2e`.
+- E2E tests inspect completed jobs with `waitForMailJob`; match both recipient and template. Ensure `CLIENT_URL` is set in every environment that builds links, including `e2e.env`.
 - Do not log or expose raw tokens or sensitive mail payloads unnecessarily.

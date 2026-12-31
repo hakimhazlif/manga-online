@@ -528,7 +528,7 @@ For every new instance:
 | `CACHE_REDIS_URL`      | When enabled         | Connection URL of the cache Redis (host port `6382` in development) |
 | `CACHE_REDIS_PASSWORD` | Docker only          | Password of the `redis-cache` container                             |
 
-In the e2e tests the cache is off by default: `.env.e2e` sets `CACHE_ENABLED=false` and points `CACHE_REDIS_URL` at database 1 of the e2e Redis.
+In the e2e tests the cache is off by default: `e2e.env` sets `CACHE_ENABLED=false` and points `CACHE_REDIS_URL` at database 1 of the e2e Redis.
 
 ### The Cache Redis
 
@@ -614,7 +614,7 @@ describe('GET /categories with the cache on', () => {
 
 To prove an invalidation: read twice (the second is a hit), write **through the API**, then expect a miss and the new data. A write through a repository does not invalidate, so use it only to arrange data before the first read. A public route must have `applyCache`.
 
-**The whole suite with the cache on:** `CACHE_ENABLED=true npm run test:e2e` (a value from the shell wins over `.env.e2e`). `testLifecycle.ts` then flushes before every test, because helpers and cleanups write through repositories. A test that relies on a switch being off (for example, every view is counted) turns it off itself. `testLifecycle.ts` also closes `cacheService` and `viewCounter`.
+**The whole suite with the cache on:** `CACHE_ENABLED=true npm run test:e2e` (a value from the shell wins over `e2e.env`). `testLifecycle.ts` then flushes before every test, because helpers and cleanups write through repositories. A test that relies on a switch being off (for example, every view is counted) turns it off itself. `testLifecycle.ts` also closes `cacheService` and `viewCounter`.
 
 A test of the views deduplication calls `viewCounter.setEnabled(true)`: the counter has its own switch and its own store connection.
 

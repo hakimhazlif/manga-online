@@ -1,4 +1,4 @@
-import '../../e2e/setup/loadEnv' // MUST stay first: loads .env.e2e before Prisma reads DATABASE_URL
+import '../../e2e/setup/loadEnv' // MUST stay first: loads e2e.env before Prisma reads DATABASE_URL
 import * as bcrypt from 'bcrypt'
 import { PrismaManager } from '../../adapters/prisma/prisma.manager'
 import {

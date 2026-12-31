@@ -1,4 +1,4 @@
-import './loadEnv' // MUST stay first: loads .env.e2e before Prisma reads DATABASE_URL
+import './loadEnv' // MUST stay first: loads e2e.env before Prisma reads DATABASE_URL
 import { PrismaManager } from '../../adapters/prisma/prisma.manager'
 import {
   assertConnectedToE2eDatabase,

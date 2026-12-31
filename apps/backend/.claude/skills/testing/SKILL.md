@@ -14,8 +14,8 @@ description: Create and maintain tests for the Manga Online backend, especially 
 - Use repositories/services only to arrange test state or inspect persisted results. Use HTTP requests to trigger the behavior being tested.
 - Assert side effects and persistence where relevant; a rejected status alone does not prove that nothing changed. Check row counts or re-read affected records. Verify sensitive values are not exposed.
 - For mail-related tests, use `waitForMailJob` and match both the recipient and template. Clear the mail queue only in tests that read it; do not use fixed sleeps when an observable condition can be awaited.
-- Keep E2E environment isolation intact: `.env.e2e` must target the dedicated E2E PostgreSQL and Redis services. Never point it at development or production. Do not run `e2e:reset` from a test.
-- Run E2E files serially as configured (`--runInBand`). Preserve the environment-loading order: `.env.e2e` must load before importing the application/ORM module.
+- Keep E2E environment isolation intact: `e2e.env` must target the dedicated E2E PostgreSQL and Redis services. Never point it at development or production. Do not run `e2e:reset` from a test.
+- Run E2E files serially as configured (`--runInBand`). Preserve the environment-loading order: `e2e.env` must load before importing the application/ORM module.
 - If adding a long-lived application resource, close it in `src/e2e/setup/testLifecycle.ts` so Jest can exit.
 - When a test needs a new seeded permission, update `PERMISSION_ACTIONS` in `seed.constants.ts` and run `npm run e2e:prepare`; reseeding alone does not update existing permission IDs.
 - Consult `docs/end-to-end-testing.md` for the exact lifecycle, helpers, seed data, commands, and troubleshooting. Consult `docs/testing.md` for shared Jest configuration and unit-test conventions.

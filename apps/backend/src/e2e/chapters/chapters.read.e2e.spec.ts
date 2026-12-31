@@ -824,7 +824,7 @@ describe('Chapter read endpoints', () => {
     })
 
     describe('views deduplication (one view per viewer and hour)', () => {
-      // Needs CACHE_REDIS_URL in .env.e2e: ViewCounter is only enabled with a store.
+      // Needs CACHE_REDIS_URL in e2e.env: ViewCounter is only enabled with a store.
       beforeAll(() => viewCounter.setEnabled(true))
       afterAll(() => viewCounter.setEnabled(false))
       beforeEach(() => viewCounter.flush())

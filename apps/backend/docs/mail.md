@@ -183,7 +183,7 @@ export function buildMailUrl(
 
 - The `TOKEN` placeholder stays in the path; `MailProcessor` replaces it later.
 - Empty values are left out of the query string.
-- When `CLIENT_URL` is missing the function throws, so the job fails instead of sending a broken link. Set `CLIENT_URL` in `.env` and in `.env.e2e`.
+- When `CLIENT_URL` is missing the function throws, so the job fails instead of sending a broken link. Set `CLIENT_URL` in `.env` and in `e2e.env`.
 
 ### Pug Variables
 
@@ -292,11 +292,11 @@ block content
 
 ## Mail in End-to-End Tests
 
-- `Mail` uses nodemailer's `jsonTransport` when `NODE_ENV` is `e2e`, so no SMTP server is involved and `.env.e2e` needs no mail settings. Jobs complete quickly and deterministically.
+- `Mail` uses nodemailer's `jsonTransport` when `NODE_ENV` is `e2e`, so no SMTP server is involved and `e2e.env` needs no mail settings. Jobs complete quickly and deterministically.
 - The worker runs **inside the test process**, exactly as in the application: it starts when a test file imports `app`, which imports `mail.worker.ts`. `testLifecycle.ts` closes it in its global `afterAll`.
 - Tests read the jobs with `waitForMailJob(predicate)`. Only **completed** jobs are inspected, and the job data contains the raw `token`, which the test then uses (for example in `PATCH /confirm-signup/:token`).
 - A user can have several jobs (a verification mail, then a reset mail), so a predicate must check the `template` as well as the `email`.
-- `CLIENT_URL` must be set in `.env.e2e`: the template classes build their links with it even though nothing is sent.
+- `CLIENT_URL` must be set in `e2e.env`: the template classes build their links with it even though nothing is sent.
 - `clearMailQueue()` empties the queue before every test.
 
 See [End-to-End Testing](./end-to-end-testing.md).
@@ -309,7 +309,7 @@ See [End-to-End Testing](./end-to-end-testing.md).
 | A job stays in the queue and is never processed    | The application process is not running, or `mail.worker.ts` was not imported (`app.ts` imports it). In a test, the file did not import `app`         |
 | The user keeps a reset token after the mail failed | The failure handler did not run or `resetOnFailure` was not set by the handler that queued the job                                                   |
 | The link in the mail opens the wrong site          | `CLIENT_URL` points to the wrong address                                                                                                             |
-| The job fails with `CLIENT_URL is not set`         | Add `CLIENT_URL` to `.env` (and to `.env.e2e` for the tests)                                                                                         |
+| The job fails with `CLIENT_URL is not set`         | Add `CLIENT_URL` to `.env` (and to `e2e.env` for the tests)                                                                                          |
 | An e2e test times out in `waitForMailJob`          | The predicate matches another template or e-mail, or the worker did not start (see [End-to-End Testing](./end-to-end-testing.md#troubleshooting))    |
 | `Cannot find <name>.pug`                           | The Pug file name does not match the `template` property of the class                                                                                |
 

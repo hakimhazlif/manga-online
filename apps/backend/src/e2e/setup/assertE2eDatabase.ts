@@ -10,7 +10,7 @@ export function assertE2eEnvironment(): void {
 
   if (!databaseName.includes('e2e'))
     throw new Error(
-      `Database "${databaseName}" does not look like the e2e database. Check .env.e2e.`
+      `Database "${databaseName}" does not look like the e2e database. Check .e2e.env`
     )
 }
 
