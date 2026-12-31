@@ -1,9 +1,18 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "rootDir": "./",
+    "rootDir": "./src",
     "outDir": "./dist"
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["node_modules", "dist", "**/*.spec.ts", "src/e2e", "src/test"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "**/*.spec.ts",
+    "src/e2e",
+    "src/test",
+    "src/seed/e2e",
+    "src/adapters/prisma/migration",
+    "src/config/db-e2e.ts"
+  ]
 }
