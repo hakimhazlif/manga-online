@@ -5,6 +5,7 @@ import AdmZip from 'adm-zip'
 import sharp from 'sharp'
 import request from 'supertest'
 import { app } from '../../app'
+import { MANGA_IMAGES_ROOT } from '../../config/storage'
 import { IPage } from '../../features/chapter/page/page.interface'
 import { SEED_USERS } from '../../seed/e2e/seed.constants'
 import {
@@ -19,8 +20,6 @@ import {
   expectResourceNotFound,
   unknownId
 } from '../helpers/manga.helpers'
-
-const IMAGES_ROOT = path.join(process.cwd(), 'public', 'img', 'manga')
 
 afterEach(runCleanups)
 
@@ -52,7 +51,7 @@ async function seedChapter(chapterSlug = `chapter-${uniq()}`) {
     slug: chapterSlug
   })
 
-  const mangaDir = path.join(IMAGES_ROOT, manga.slug)
+  const mangaDir = path.join(MANGA_IMAGES_ROOT, manga.slug)
   const directory = path.join(mangaDir, chapterSlug)
 
   onCleanup(() => rm(mangaDir, { recursive: true, force: true }))
@@ -419,7 +418,7 @@ describe('GET /chapters/:id/download', () => {
           userId,
           slug
         })
-        const mangaDir = path.join(IMAGES_ROOT, manga.slug)
+        const mangaDir = path.join(MANGA_IMAGES_ROOT, manga.slug)
         const target = path.join(mangaDir, slug)
         const file = `leak-${uniq()}.jpg`
         await mkdir(mangaDir, { recursive: true })

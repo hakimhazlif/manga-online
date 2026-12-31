@@ -1,4 +1,5 @@
 import * as dotenv from 'dotenv'
+import * as os from 'os'
 import * as path from 'path'
 
 /**
@@ -23,3 +24,7 @@ dotenv.config({
 })
 
 if (cacheEnabled !== undefined) process.env.CACHE_ENABLED = cacheEnabled
+
+// Tests never write to the developer's `public/`: unless `UPLOADS_DIR` is set,
+// uploads go to a temporary directory
+process.env.UPLOADS_DIR ||= path.join(os.tmpdir(), 'manga-online-e2e-uploads')

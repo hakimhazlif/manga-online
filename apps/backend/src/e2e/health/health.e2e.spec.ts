@@ -1,9 +1,7 @@
 import request from 'supertest'
-import { mkdir } from 'fs/promises'
 import { app } from '../../app'
 import { cacheService } from '../../config/cache'
 import { RedisManager } from '../../config/redisManager'
-import { MANGA_IMAGES_ROOT } from '../../features/chapter/utils/pages.file'
 import { checks } from '../../features/health/health.checks'
 import { setShuttingDown } from '../../features/health/health.state'
 
@@ -13,8 +11,6 @@ describe('Health endpoints', () => {
   const cacheWasEnabled = cacheService.isEnabled
 
   beforeAll(async () => {
-    await mkdir(MANGA_IMAGES_ROOT, { recursive: true })
-
     const redis = RedisManager.getInstance().getConnection()
     if (redis.status !== 'ready')
       await new Promise((resolve) => redis.once('ready', resolve))
