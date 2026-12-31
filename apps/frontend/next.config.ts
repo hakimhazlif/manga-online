@@ -6,10 +6,16 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: 'standalone', // required by the Docker image (node apps/frontend/server.js)
   outputFileTracingRoot: path.join(__dirname, '../..'), // the monorepo root, so the standalone output keeps the workspace layout
+  // Opt-in, for the Docker build while the project still has type errors (see docs/deployment.md)
+  typescript: {
+    ignoreBuildErrors: process.env.IGNORE_TYPE_ERRORS === 'true',
+  },
   env: {
     CLIENT_URL: process.env.CLIENT_URL,
     SITE_URL: 'https://www.onma.me', // This only for developement mode to read images
     SERVER_URL: process.env.SERVER_URL,
+    BROWSER_SERVER_URL:
+      process.env.BROWSER_SERVER_URL ?? process.env.SERVER_URL,
   },
   experimental: {
     optimizePackageImports: ['@chakra-ui/react'],

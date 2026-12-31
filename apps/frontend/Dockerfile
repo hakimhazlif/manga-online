@@ -39,8 +39,13 @@ FROM deps AS build
 # the compose network, the same in dev, test and prod, so no domain is built into the image.
 ARG SERVER_URL=http://backend:8500
 ENV SERVER_URL=${SERVER_URL}
+# The browser calls its own origin (nginx routes /api and /socket.io)
+ENV BROWSER_SERVER_URL=""
 COPY apps/frontend apps/frontend
 WORKDIR /app/apps/frontend
+# "true" builds despite TypeScript errors
+ARG IGNORE_TYPE_ERRORS=false
+ENV IGNORE_TYPE_ERRORS=${IGNORE_TYPE_ERRORS}
 # next/font/google downloads Almarai and Cairo during the build, so this stage needs internet access.
 RUN npm run build
 
