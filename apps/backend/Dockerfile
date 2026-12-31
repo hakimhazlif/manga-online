@@ -79,7 +79,8 @@ WORKDIR /app/apps/backend
 RUN mkdir -p public/img/manga && chown -R node:node public
 USER node
 EXPOSE 8500
-# TCP check: the API has no health endpoint yet.
+# Liveness only: a database outage must not get the container restarted. Traffic is gated by GET /ready.
+# `docker stop` waits 10 s by default, less than the 5 s drain plus cleanup may take: use a grace period of 20 s.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
-  CMD node -e "require('net').connect(process.env.PORT,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 CMD ["node", "dist/src/server.js"]
