@@ -1,5 +1,3 @@
-import fs from 'fs/promises'
-import path from 'path'
 import { UserService } from './user.service'
 import catchAsync from '../../utils/catchAsync'
 import { PaginationParams } from '../../common/pagination.params'
@@ -11,6 +9,8 @@ import { OkResponseWithMetadata } from '../../utils/response/OkResponseWithMetad
 import { WhereCondition } from '../../core/ports/RepositoryOptions'
 import { IUser } from './user.interface'
 import { logger } from '../../config/logger'
+import { AVATARS_ROOT } from '../../config/storage'
+import { removeUpload } from '../../utils/removeUpload'
 
 const log = logger.child({ context: 'user' })
 
@@ -83,18 +83,8 @@ export class UserController {
     const user = req.user as IUser
     const data = req.body
 
-    if (req.file && user.avatar) {
-      try {
-        const oldPath = path.join(
-          process.cwd(),
-          'public',
-          user.avatar.replace(/^\//, '')
-        )
-        await fs.unlink(oldPath)
-      } catch (error) {
-        log.error({ err: error }, 'فشل حذف الـavatar القديم')
-      }
-    }
+    if (req.file && user.avatar)
+      await removeUpload(user.avatar, AVATARS_ROOT, log)
 
     const updatedUser = await this.userService.updateUser(user, data)
 

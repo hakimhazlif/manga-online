@@ -1,6 +1,4 @@
 import 'dotenv/config'
-import fs from 'fs/promises'
-import path from 'path'
 import { CreateUserDto } from './dto/create-user.dto'
 import { UpdateUserDto } from './dto/update-user.dto'
 import AppError from '../../utils/error/AppError'
@@ -26,6 +24,8 @@ import { assertCanModerate } from './utils/userProtection'
 import { UniqueConstraintViolationError } from '../../core/uniqueConstraintViolationError'
 import { Password } from './auth/utils/Password'
 import { logger } from '../../config/logger'
+import { AVATARS_ROOT } from '../../config/storage'
+import { removeUpload } from '../../utils/removeUpload'
 
 const log = logger.child({ context: 'user' })
 
@@ -323,20 +323,7 @@ export class UserService {
   }
 
   private async removeAvatarFile(avatar: string | null): Promise<void> {
-    if (!avatar) return
-
-    try {
-      const root = path.resolve(process.cwd(), 'public')
-      const file = path.resolve(root, avatar.replace(/^\//, ''))
-
-      // never delete outside the public folder
-      if (!file.startsWith(root + path.sep)) return
-
-      await fs.unlink(file)
-    } catch (error) {
-      // the user is already deleted: a leftover file is not worth failing for
-      log.error({ err: error }, 'could not remove the avatar file')
-    }
+    if (avatar) await removeUpload(avatar, AVATARS_ROOT, log)
   }
 
   private async findUserOrFail(

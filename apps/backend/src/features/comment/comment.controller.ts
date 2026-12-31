@@ -1,4 +1,3 @@
-import fs from 'fs'
 import {
   CommentModel,
   CommentModelName,
@@ -18,6 +17,8 @@ import { OkResponseWithMetadata } from '../../utils/response/OkResponseWithMetad
 import { CreatedResponse } from '../../utils/response/CreateResponse'
 import { WhereCondition } from '../../core/ports/RepositoryOptions'
 import { logger } from '../../config/logger'
+import { COMMENT_IMAGES_ROOT } from '../../config/storage'
+import { removeUpload } from '../../utils/removeUpload'
 
 const log = logger.child({ context: 'comment' })
 
@@ -256,11 +257,9 @@ export class CommentController<
     await this.service.deleteById(commentId)
 
     if (item.images.length)
-      item.images.forEach((img) =>
-        fs.unlink(`public${img.imageUrl}`, (err) => {
-          if (err) log.error({ err }, 'could not delete an image file')
-        })
-      )
+      item.images.forEach((img) => {
+        void removeUpload(img.imageUrl, COMMENT_IMAGES_ROOT, log)
+      })
 
     await this.respondAndEmitSocket(req, res, item, 'comment_delete')
   })
@@ -273,11 +272,9 @@ export class CommentController<
     const allImages = [...comment.images, ...newImages]
 
     if (allImages.length > 10) {
-      newImages.forEach(async (img: string) => {
+      newImages.forEach((img: string) => {
         // delete image file from server
-        fs.unlink(`public${img}`, (err) => {
-          if (err) log.error({ err }, 'could not delete an image file')
-        })
+        void removeUpload(img, COMMENT_IMAGES_ROOT, log)
       })
 
       return next(new AppError('لا يمكنك تجاوز عشر صور في كل تعليق.', 400))

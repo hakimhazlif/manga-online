@@ -1,4 +1,3 @@
-import fs from 'fs'
 import { CommentImageDto } from './dto/delete-comment-images.dto'
 import { IBaseRepository } from '../../core/ports/BaseRepository'
 import { ICommentImage } from './commentImage.interface'
@@ -10,6 +9,8 @@ import { IChapterComment } from './chapter/chapterComment.inteface'
 import { IPostComment } from './post/postComment.inteface'
 import { CommentModelName } from './comment.service'
 import { logger } from '../../config/logger'
+import { COMMENT_IMAGES_ROOT } from '../../config/storage'
+import { removeUpload } from '../../utils/removeUpload'
 
 const log = logger.child({ context: 'comment' })
 
@@ -46,12 +47,9 @@ export class CommentImageService<
     const deletedImages = await this.repository.delete(images)
 
     if (deletedImages.affected === images.length)
-      images.forEach(async (img) => {
+      images.forEach((img) => {
         // delete image file from server
-        const imagePath = `public${img.imageUrl}`
-        fs.unlink(imagePath, (err) => {
-          if (err) log.error({ err }, 'could not delete an image file')
-        })
+        void removeUpload(img.imageUrl, COMMENT_IMAGES_ROOT, log)
       })
   }
 }
