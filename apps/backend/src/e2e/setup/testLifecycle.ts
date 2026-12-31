@@ -2,8 +2,12 @@ import { PrismaManager } from '../../adapters/prisma/prisma.manager'
 import { cacheService, viewCounter } from '../../config/cache'
 import { RedisManager } from '../../config/redisManager'
 import { ensureUploadDirectories } from '../../config/storage'
-import { mailWorker } from '../../queue/mail.worker'
+import { startMailWorker } from '../../queue/startMailWorker'
 import { flushCache } from '../helpers/cache.helpers'
+
+// `app` starts no worker. The tests wait for completed mail jobs, so each file
+// runs one in its own process, whatever EMBEDDED_WORKER says
+const mailWorker = startMailWorker()
 
 // What `server.ts` does at startup: tests use `app` without it
 beforeAll(() => ensureUploadDirectories())

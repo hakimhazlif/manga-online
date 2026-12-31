@@ -10,6 +10,8 @@
     "dev": "nodemon src/server.ts",
     "start": "node dist/src/server.js",
     "start:prod": "cross-env NODE_ENV=production nodemon src/server.ts",
+    "dev:worker": "nodemon src/worker.ts",
+    "start:worker": "node dist/src/worker.js",
     "start:e2e": "dotenv -e e2e.env -- cross-env NODE_ENV=e2e nodemon src/server.ts",
     "build": "tsc",
     "create:module": "./scripts/create-module.sh $1",
