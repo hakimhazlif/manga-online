@@ -20,7 +20,7 @@ export function startMailWorker(): Worker<MailJobData> {
           template: job.data.template
         }
       },
-      `Mail job ${job.id} completed`
+      `Mail job ${job.id} completed (${job.data.template})`
     )
   })
 
