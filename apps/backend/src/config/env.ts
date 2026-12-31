@@ -2,6 +2,9 @@
  * Checks of `process.env`. Pure functions: `bootstrap.ts` runs them once at
  * startup, before anything connects.
  */
+import type { Logger } from 'pino'
+import { LOG_LEVELS, logger } from './logger'
+
 export type Env = Record<string, string | undefined>
 
 const NODE_ENVS = ['production', 'development', 'e2e', 'test']
@@ -96,6 +99,9 @@ export function validateEnv(env: Env): string[] {
   if (has('BREVO_PORT') && !/^[1-9]\d*$/.test(env.BREVO_PORT as string))
     problems.push('BREVO_PORT must be a port number')
 
+  if (has('LOG_LEVEL') && !LOG_LEVELS.includes(env.LOG_LEVEL as string))
+    problems.push(`LOG_LEVEL must be one of: ${LOG_LEVELS.join(', ')}`)
+
   // Without the URL the cache would be silently off
   if (env.CACHE_ENABLED === 'true' && !has('CACHE_REDIS_URL'))
     problems.push('CACHE_REDIS_URL is missing (CACHE_ENABLED is true)')
@@ -109,7 +115,11 @@ export function validateEnv(env: Env): string[] {
  */
 export function checkEnv(
   env: Env,
-  logger: Pick<Console, 'warn' | 'error'> = console,
+  // Its own level: LOG_LEVEL=silent must not hide why the server stopped
+  log: Pick<Logger, 'warn' | 'error'> = logger.child(
+    { context: 'env' },
+    { level: 'warn' }
+  ),
   exit: (code: number) => void = process.exit
 ): void {
   const problems = validateEnv(env)
@@ -119,10 +129,10 @@ export function checkEnv(
   const list = problems.map((problem) => `  - ${problem}`).join('\n')
 
   if (LENIENT_ENVS.includes(env.NODE_ENV ?? '')) {
-    logger.warn(`[env] configuration problems (ignored here):\n${list}`)
+    log.warn(`[env] configuration problems (ignored here):\n${list}`)
     return
   }
 
-  logger.error(`[env] refusing to start, fix the configuration:\n${list}`)
+  log.error(`[env] refusing to start, fix the configuration:\n${list}`)
   exit(1)
 }
