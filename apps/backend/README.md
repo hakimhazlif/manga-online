@@ -293,7 +293,7 @@ The backing services (databases and Redis) run in Docker containers defined in `
 
 ### Production image
 
-`apps/backend/Dockerfile` has three targets: `dev` (nodemon, for the development containers), `migrate` (a one-off job that runs `prisma migrate deploy`) and `runner` (the production API, `node dist/src/server.js`, non-root, port 8500). Page images and covers are written to `public/img` of the app, so mount a volume there. The build context is the **monorepo root**, because the image needs the workspace lockfile and `packages/contracts`. The compose files for the dev, test and prod environments and the nginx configuration live in `deploy/` at the monorepo root.
+`apps/backend/Dockerfile` has three targets: `dev` (nodemon, for the development containers), `migrate` (a one-off job that runs `prisma migrate deploy`) and `runner` (the production API, `node dist/server.js`, non-root, port 8500). Page images and covers are written to `public/img` of the app, so mount a volume there. The build context is the **monorepo root**, because the image needs the workspace lockfile and `packages/contracts`. The compose files for the dev, test and prod environments and the nginx configuration live in `deploy/` at the monorepo root.
 
 ```sh
 # from the monorepo root
@@ -404,7 +404,7 @@ npm run test:e2e
 | Run      | `npm run start:prod`                  | Starts the server with `NODE_ENV=production` (from the TypeScript source)                                |
 | Run      | `npm run start:e2e`                   | Starts the server with `NODE_ENV=e2e`, for trying the application manually against the e2e services      |
 | Run      | `npm run dev:worker`                  | Starts the mail worker on its own with automatic reload                                                  |
-| Run      | `npm run start:worker`                | Runs the compiled mail worker (`node dist/src/worker.js`)                                                |
+| Run      | `npm run start:worker`                | Runs the compiled mail worker (`node dist/worker.js`)                                                    |
 | Build    | `npm run build`                       | Compiles TypeScript to JavaScript in `dist/` (`tsc`)                                                     |
 | Quality  | `npm run lint`                        | Checks the code with ESLint                                                                              |
 | Quality  | `npm run lint:fix`                    | Checks the code and fixes what can be fixed automatically                                                |

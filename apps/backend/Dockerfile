@@ -34,24 +34,21 @@ RUN --mount=type=cache,target=/root/.npm \
  && mkdir -p apps/backend/node_modules
 
 FROM deps AS build
-COPY apps/backend/tsconfig.json apps/backend/tsconfig.build.json apps/backend/
+COPY apps/backend/tsconfig.json apps/backend/tsconfig.build.json apps/backend/prisma.config.ts apps/backend/
 COPY apps/backend/src apps/backend/src
 COPY apps/backend/prisma apps/backend/prisma
 WORKDIR /app/apps/backend
-# The compiled code requires the generated Prisma client from `dist/prisma/generated`, and tsc does not copy the .js files of that client. The e-mail templates are .pug files, which tsc does not copy either.
-# `|| ...` below: TODO remove once TypeORM is removed. The legacy TypeORM adapter still has type errors, but tsc emits anyway. The `test -f` keeps the build failing when nothing was emitted.
-RUN npx tsc -p tsconfig.build.json || echo "WARNING: tsc reported type errors" ; \
-    test -f dist/src/server.js \
- && mkdir -p dist/prisma \
- && cp -r prisma/generated dist/prisma/generated \
- && cp -r src/view dist/src/view
+# Generate the client from the schema (the committed copy may lag behind). No database is contacted; the URL only satisfies prisma.config.ts.
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build npx prisma generate
+# Compiles to dist/ and copies the Pug templates to dist/view
+RUN npm run build
 
 FROM deps AS dev
 ENV NODE_ENV=development \
     PORT=8500
 COPY apps/backend apps/backend
 WORKDIR /app/apps/backend
-RUN mkdir -p public/img/manga && chown -R node:node public /app/packages/contracts
+RUN mkdir -p public/img/manga public/img/users public/img/comments && chown -R node:node public /app/packages/contracts
 USER node
 EXPOSE 8500
 # -L: poll for changes, which bind mounts on macOS and Windows need
@@ -73,9 +70,12 @@ COPY --from=prod-deps /app/apps/backend/node_modules ./apps/backend/node_modules
 COPY --from=build /app/packages/contracts/package.json ./packages/contracts/package.json
 COPY --from=build /app/packages/contracts/dist ./packages/contracts/dist
 COPY --from=build /app/apps/backend/dist ./apps/backend/dist
+# dist/ imports the client as ../../../prisma/generated, which resolves here
+COPY --from=build /app/apps/backend/prisma/generated ./apps/backend/prisma/generated
 COPY apps/backend/package.json ./apps/backend/package.json
 WORKDIR /app/apps/backend
-# Every upload is written under ./public (UPLOADS_DIR). Mount one named volume on /app/public; it keeps the ownership set below.
+# Page images and covers are written to ./public/img (MANGA_IMAGES_ROOT). Mount a named volume here; it keeps the ownership set below.
+# A new volume copies these folders; sharp does not create users/ or comments/ itself.
 RUN mkdir -p public/img/manga public/img/users public/img/comments && chown -R node:node public
 USER node
 EXPOSE 8500
@@ -83,4 +83,4 @@ EXPOSE 8500
 # `docker stop` waits 10 s by default, less than the 5 s drain plus cleanup may take: use a grace period of 20 s.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["node", "dist/src/server.js"]
+CMD ["node", "dist/server.js"]
