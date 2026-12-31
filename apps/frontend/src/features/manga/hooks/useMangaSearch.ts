@@ -1,3 +1,4 @@
+import { SERVER_URL } from '@/config/serverUrl';
 import { Manga } from '@/features/manga/types/manga';
 import { ChangeEvent, RefObject, useRef, useState } from 'react';
 import { useClickOutside } from '../../../hooks/useClickOutside';
@@ -38,7 +39,7 @@ export function useMangaSearch(setIsSearchExpanded: () => void): {
     queryFn: async () => {
       const fetcher = new Responser();
       return await fetcher.fetchMany<Manga>(
-        `${process.env.SERVER_URL}/api/v4/manga?search=${searchQuery}`,
+        `${SERVER_URL}/api/v4/manga?search=${searchQuery}`,
       );
     },
     enable: searchQuery.length > 1,
