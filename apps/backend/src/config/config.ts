@@ -46,6 +46,9 @@ export class Config {
   public readonly xSecret: string = process.env.X_CLIENT_SECRET || ''
   public readonly xRedirectUri: string = process.env.X_REDIRECT_URI || ''
 
+  /** Time between `/ready` failing and the server closing. */
+  public readonly shutdownDrainMs: number =
+    Number(process.env.SHUTDOWN_DRAIN_SECONDS || 5) * 1000
   public readonly redisUrl: string = process.env.REDIS_URL || ''
 
   static getInstance(): Config {

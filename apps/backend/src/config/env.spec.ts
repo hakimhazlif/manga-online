@@ -47,6 +47,7 @@ describe('validateEnv', () => {
       JWT_REFRESH_SECRET: 'x'.repeat(40),
       JWT_VERIFICATION_SECRET: 'x'.repeat(40),
       JWT_ACCESS_EXPIRATION: '15m',
+      SHUTDOWN_DRAIN_SECONDS: '5s',
       BREVO_PORT: 'smtp',
       CACHE_ENABLED: 'true'
     })
@@ -56,6 +57,7 @@ describe('validateEnv', () => {
       'JWT_ACCESS_SECRET must be at least 32 characters',
       'JWT_VERIFICATION_SECRET must differ from JWT_REFRESH_SECRET',
       'JWT_ACCESS_EXPIRATION must be a positive whole number',
+      'SHUTDOWN_DRAIN_SECONDS must be a whole number, 0 or more',
       'BREVO_PORT must be a port number',
       'CACHE_REDIS_URL is missing (CACHE_ENABLED is true)'
     ])

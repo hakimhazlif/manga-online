@@ -1,5 +1,6 @@
 // Must stay first: it stops the process before anything connects
 import './config/bootstrap'
+import { setTimeout as sleep } from 'timers/promises'
 import { PrismaManager } from './adapters/prisma/prisma.manager'
 import { io, server } from './app'
 import { Config } from './config/config'
@@ -7,15 +8,16 @@ import { RedisManager } from './config/redisManager'
 import { mailWorker } from './queue/mail.worker'
 import { Server } from 'http'
 import { logger } from './config/logger'
+import { isShuttingDown, setShuttingDown } from './features/health/health.state'
 
 const log = logger.child({ context: 'server' })
 
 const config = Config.getInstance()
 const port = config.port || 3000
 const clientUrl = config.clientUrl || `http://localhost:${port}`
+// TODO: add to deploy docs that images directory for uploads will be created manually by command in only initial deployment
 
 let httpServer: Server
-let shuttingDown = false
 
 /** Listens only once the database answers. */
 async function start(): Promise<void> {
@@ -34,7 +36,7 @@ async function start(): Promise<void> {
     process.exit(1)
   }
 
-  if (shuttingDown) return
+  if (isShuttingDown()) return
 
   httpServer = server.listen(port, () => {
     log.info(`Server is running on ${clientUrl}`)
@@ -46,22 +48,27 @@ async function gracefulShutdown(
   exitCode: number = 0
 ): Promise<void> {
   // Guards against a second signal (or an error firing during shutdown itself) re-entering this and racing against the first attempt.
-  if (shuttingDown) return
-  shuttingDown = true
-
+  if (isShuttingDown()) return
   log.info(`${reason} received. Shutting down gracefully...`)
+
+  // From now on `/ready` answers 503, so that nginx stops sending traffic
+  setShuttingDown()
 
   // Force-exit if something hangs (an open socket, a stuck connection) rather than leaving the process alive indefinitely. .unref() so this timer itself doesn't keep the process alive if shutdown finishes cleanly well before it fires.
   const forceExitTimer = setTimeout(() => {
     log.error('Graceful shutdown timed out – forcing exit')
     process.exit(1)
-  }, 10000)
+  }, config.shutdownDrainMs + 10000)
 
   forceExitTimer.unref()
 
   try {
-    // Stop accepting new Socket.IO connections and close existing ones
-    // first — io is attached to the same underlying HTTP server, so closing it before the HTTP server avoids it trying to write to sockets that are already being torn down.
+    // Requests are still served while nginx takes this instance out
+    await sleep(config.shutdownDrainMs)
+
+    // Closes the sockets, then the HTTP server `io` is attached to, and
+    // resolves once the requests in flight are done. Closing that server a
+    // second time would fail and skip the rest of the cleanup.
     await new Promise<void>((resolve) => io.close(() => resolve()))
 
     // Stop accepting new HTTP connections; resolves once in-flight requests finish and existing connections close.

@@ -96,6 +96,12 @@ export function validateEnv(env: Env): string[] {
     if (has(name) && !/^[1-9]\d*$/.test(env[name] as string))
       problems.push(`${name} must be a positive whole number`)
 
+  if (
+    has('SHUTDOWN_DRAIN_SECONDS') &&
+    !/^\d+$/.test(env.SHUTDOWN_DRAIN_SECONDS as string)
+  )
+    problems.push('SHUTDOWN_DRAIN_SECONDS must be a whole number, 0 or more')
+
   if (has('BREVO_PORT') && !/^[1-9]\d*$/.test(env.BREVO_PORT as string))
     problems.push('BREVO_PORT must be a port number')
 
