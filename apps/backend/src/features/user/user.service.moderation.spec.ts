@@ -30,7 +30,6 @@ describe('UserService moderation', () => {
       delete: jest.fn().mockResolvedValue({ affected: 1 })
     }
     service = new UserService(repository as any, {} as any)
-    jest.spyOn(console, 'info').mockImplementation(() => undefined)
   })
 
   afterEach(() => jest.restoreAllMocks())

@@ -25,6 +25,9 @@ import {
 import { assertCanModerate } from './utils/userProtection'
 import { UniqueConstraintViolationError } from '../../core/uniqueConstraintViolationError'
 import { Password } from './auth/utils/Password'
+import { logger } from '../../config/logger'
+
+const log = logger.child({ context: 'user' })
 
 // TODO: this class should be refactored to meet the security standards.
 // - Use widely select property.
@@ -72,7 +75,7 @@ export class UserService {
       // commits. This catches the DB's actual unique-constraint
       // violation (translated to an ORM-agnostic error by the adapter)
       // for that window.
-      console.log('UserService: createUser error:', error)
+      log.warn({ err: error }, 'createUser failed')
       if (error instanceof UniqueConstraintViolationError) {
         if (error.fields.includes('username')) {
           throw new AppError(
@@ -166,7 +169,14 @@ export class UserService {
           409
         )
 
-      console.info(
+      log.info(
+        {
+          audit: true,
+          actorId: actor.id,
+          targetId: target.id,
+          from: target.status,
+          to: status
+        },
         `[audit] user ${actor.id} changed status of ${target.id} (${target.username}): ${target.status} -> ${status}`
       )
     }
@@ -200,7 +210,8 @@ export class UserService {
         409
       )
 
-    console.info(
+    log.info(
+      { audit: true, actorId: actor.id, targetId: target.id },
       `[audit] user ${actor.id} deleted user ${target.id} (${target.username})`
     )
 
@@ -324,7 +335,7 @@ export class UserService {
       await fs.unlink(file)
     } catch (error) {
       // the user is already deleted: a leftover file is not worth failing for
-      console.error('UserService: could not remove the avatar file', error)
+      log.error({ err: error }, 'could not remove the avatar file')
     }
   }
 

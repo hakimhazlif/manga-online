@@ -1,4 +1,6 @@
 import { CacheStore } from './cacheStore'
+import type { Logger } from 'pino'
+import { logger } from '../../config/logger'
 
 export interface CacheServiceOptions {
   enabled?: boolean
@@ -7,7 +9,7 @@ export interface CacheServiceOptions {
   maxEntryBytes?: number
   /** 0.1 = the TTL varies by +-10 %, so entries do not all expire together. */
   ttlJitter?: number
-  logger?: Pick<Console, 'warn' | 'error'>
+  logger?: Pick<Logger, 'warn' | 'error'>
 }
 
 export abstract class BaseCacheService {
@@ -20,7 +22,7 @@ export abstract class BaseCacheService {
   protected readonly prefix: string
   protected readonly maxEntryBytes: number
   protected readonly ttlJitter: number
-  protected readonly logger: Pick<Console, 'warn' | 'error'>
+  protected readonly logger: Pick<Logger, 'warn' | 'error'>
 
   /** `storeFactory` is called lazily, the first time the cache is really used. */
   constructor(
@@ -31,7 +33,7 @@ export abstract class BaseCacheService {
     this.prefix = options.prefix ?? 'cache'
     this.maxEntryBytes = options.maxEntryBytes ?? 1_000_000
     this.ttlJitter = options.ttlJitter ?? 0.1
-    this.logger = options.logger ?? console
+    this.logger = options.logger ?? logger.child({ context: 'cache' })
   }
 
   get isEnabled(): boolean {
@@ -108,8 +110,8 @@ export abstract class BaseCacheService {
 
     this.lastErrorLog = now
     this.logger.warn(
-      `[cache] ${action} failed, falling back to the database:`,
-      error instanceof Error ? error.message : error
+      { err: error instanceof Error ? error.message : error },
+      `[cache] ${action} failed, falling back to the database`
     )
   }
 }

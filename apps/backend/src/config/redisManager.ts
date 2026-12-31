@@ -1,5 +1,8 @@
 import { Redis } from 'ioredis'
 import { Config } from './config'
+import { logger } from './logger'
+
+const log = logger.child({ context: 'redis' })
 
 export class RedisManager {
   private static instance: RedisManager | undefined
@@ -15,15 +18,15 @@ export class RedisManager {
     })
 
     this.connection.on('error', (err) => {
-      console.error('[RedisManager] connection error:', err.message)
+      log.error({ err: err.message }, 'connection error')
     })
 
     this.connection.on('reconnecting', (delay: number) => {
-      console.warn(`[RedisManager] reconnecting in ${delay}ms...`)
+      log.warn(`reconnecting in ${delay}ms...`)
     })
 
     this.connection.on('connect', () => {
-      console.log('[RedisManager] connected')
+      log.info('connected')
     })
   }
 

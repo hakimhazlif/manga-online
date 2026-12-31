@@ -4,6 +4,9 @@ import { mkdir, rename, rm, unlink } from 'fs/promises'
 import sharp from 'sharp'
 import AppError from '../../../utils/error/AppError'
 import { isPathSegment } from '../../../utils/isPathSegment'
+import { logger } from '../../../config/logger'
+
+const log = logger.child({ context: 'pages' })
 
 export const MANGA_IMAGES_ROOT = path.join(
   process.cwd(),
@@ -93,7 +96,7 @@ export const removePageFiles = async (
       } catch (error) {
         const { code } = error as NodeJS.ErrnoException
         if (!code || !MISSING_FILE_CODES.has(code))
-          console.warn(`[pages] could not remove ${fileName}`, error)
+          log.warn({ err: error, fileName }, 'could not remove a page file')
       }
     })
   )
@@ -106,7 +109,7 @@ export const removeChapterDirectory = async (
   try {
     await rm(directory, { recursive: true, force: true })
   } catch (error) {
-    console.warn(`[pages] could not remove ${directory}`, error)
+    log.warn({ err: error, directory }, 'could not remove a chapter folder')
   }
 }
 

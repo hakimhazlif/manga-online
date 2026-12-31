@@ -8,6 +8,9 @@ import {
   MANGA_IMAGES_ROOT,
   MISSING_FILE_CODES
 } from '../../chapter/utils/pages.file'
+import { logger } from '../../../config/logger'
+
+const log = logger.child({ context: 'cover' })
 
 export const COVER_FILE_NAME = 'cover.webp'
 
@@ -71,7 +74,7 @@ export const removeFile = async (filePath: string): Promise<void> => {
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException
     if (!code || !MISSING_FILE_CODES.has(code))
-      console.warn(`[cover] could not remove ${filePath}`, error)
+      log.warn({ err: error, filePath }, 'could not remove a cover')
   }
 }
 
@@ -86,6 +89,6 @@ export const moveCover = async (
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException
     if (code === 'ENOENT') return
-    console.warn(`[cover] could not move ${fromSlug} -> ${toSlug}`, error)
+    log.warn({ err: error, fromSlug, toSlug }, 'could not move a cover')
   }
 }

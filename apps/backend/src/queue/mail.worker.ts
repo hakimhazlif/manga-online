@@ -3,7 +3,7 @@ import { MAIL_QUEUE_NAME, MailJobData } from './mail.queue'
 import { UserResponseDto } from '../features/user/dto/user-response.dto'
 import { MailProcessor } from '../utils/mail/MailProcessor'
 import { RedisManager } from '../config/redisManager'
-import { userRepository } from '../features/user/user.module'
+import { logger } from '../config/logger'
 
 /**
  * SEPARATE ENTRY POINT — not imported by app.ts/server.ts.
@@ -38,4 +38,9 @@ export const mailWorker = new Worker<MailJobData>(
     // failures, working against the point of this setting.
     concurrency: 5
   }
+)
+
+// Without a listener BullMQ prints the errors as plain text itself
+mailWorker.on('error', (err) =>
+  logger.error({ context: 'queue', err }, 'mailWorker error')
 )

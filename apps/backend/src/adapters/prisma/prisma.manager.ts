@@ -2,6 +2,9 @@ import 'dotenv/config'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '../../../prisma/generated/prisma/client'
 import { buildPoolOptions } from './prisma.pool'
+import { logger } from '../../config/logger'
+
+const log = logger.child({ context: 'prisma' })
 
 /**
  * PrismaManager
@@ -42,22 +45,33 @@ export class PrismaManager {
     // its debug log. A broken connection leaves the pool; the process goes on.
     const adapter = new PrismaPg(buildPoolOptions(connectionString), {
       onPoolError: (error) =>
-        console.error('[PrismaManager] idle connection error:', error.message),
+        logger.error({ err: error }, '[PrismaManager] idle connection error'),
       onConnectionError: (error) =>
-        console.error('[PrismaManager] connection error:', error.message)
+        logger.error({ err: error }, '[PrismaManager] connection error')
     })
 
+    const levels = options?.log ?? ['error', 'warn']
     this.client = new PrismaClient({
       adapter,
-      log: options?.log ?? ['error', 'warn']
+      // As events: Prisma would otherwise print plain text itself
+      log: levels.map((level) => ({ emit: 'event' as const, level }))
     })
+
+    const on = this.client.$on.bind(this.client) as (
+      level: string,
+      listener: (event: { message?: string; query?: string }) => void
+    ) => void
+
+    for (const level of levels)
+      on(level, ({ message, query }) =>
+        log[level === 'query' ? 'debug' : level](message ?? query ?? '')
+      )
   }
 
   /**
    * Returns the shared PrismaManager instance, creating it on first call.
    * `options` are only applied the first time the instance is created —
-   * subsequent calls reuse the existing instance regardless of args
-   * passed.
+   * subsequent calls reuse the existing instance regardless of args passed.
    */
   static getInstance(options?: PrismaManagerOptions): PrismaManager {
     if (!PrismaManager.instance) {

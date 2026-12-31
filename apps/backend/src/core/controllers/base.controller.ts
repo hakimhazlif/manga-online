@@ -27,12 +27,6 @@ export abstract class BaseController<
       sorting
     )
 
-    // console.log('results:', {
-    //   results,
-    //   filters: JSON.stringify(filters),
-    //   sorting: JSON.stringify(sorting)
-    // })
-
     new OkResponseWithMetadata(
       res,
       results,

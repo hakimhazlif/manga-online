@@ -26,6 +26,9 @@ import { aggregateOperators } from '../../core/aggergates'
 import { Prisma } from '../../../prisma/generated/prisma/client'
 import { UniqueConstraintViolationError } from '../../core/uniqueConstraintViolationError'
 import { AggregateResult, LiteralObject } from '../../core/ports/args'
+import { logger } from '../../config/logger'
+
+const log = logger.child({ context: 'repository' })
 
 /**
  * PrismaRepositoryAdapter
@@ -78,7 +81,6 @@ export class PrismaRepositoryAdapter<
   ) {
     this.manager = prismaManager ?? PrismaManager.getInstance()
     this.selectorConfig = selectors?.get(this.model)
-    // console.log('selectorConfig',)
 
     this.delegate = this.resolveDelegate(this.manager, this.model)
   }
@@ -125,7 +127,6 @@ export class PrismaRepositoryAdapter<
     options: FindOptions<TEntity> = {}
   ): Promise<[TEntity[], number]> {
     const args = this.converter.convert(options, this.selectorConfig)
-    // console.log('args:', args)
 
     const [results, total] = await Promise.all([
       this.delegate.findMany(args),
@@ -140,7 +141,7 @@ export class PrismaRepositoryAdapter<
 
   async findOne(options: FindOptions<TEntity>): Promise<TEntity | null> {
     const args = this.converter.convert(options, this.selectorConfig)
-    console.log('args:', args)
+    log.trace({ args }, 'findFirst')
 
     const result = await this.delegate.findFirst(args)
 
@@ -222,10 +223,10 @@ export class PrismaRepositoryAdapter<
     const args: PrismaCreateArgs = this.converter.convertCreate(options)
 
     try {
-      console.log('Repository: create one args:', args)
+      log.trace({ args }, 'create one')
       return this.delegate.create(args)
     } catch (error) {
-      console.log('Repository: create Error:', error)
+      log.warn({ err: error }, 'create failed')
       throw this.translatePrismaError(error)
     }
   }
@@ -233,11 +234,11 @@ export class PrismaRepositoryAdapter<
   async createMany(options: { data: Partial<TEntity>[] }): Promise<TEntity[]> {
     const args: PrismaCreateArgs = this.converter.convertCreate(options)
     try {
-      console.log('Repository: create many args:', args)
+      log.trace({ args }, 'create many')
 
       return this.delegate.createManyAndReturn(args)
     } catch (error) {
-      console.log('Repository: createMany Error:', error)
+      log.warn({ err: error }, 'createMany failed')
       throw this.translatePrismaError(error)
     }
 

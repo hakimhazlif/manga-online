@@ -34,7 +34,10 @@ import {
   writeTempCover
 } from './utils/cover.file'
 import { ICategoryManga } from '../category/categoryManga.interface'
+import { logger } from '../../config/logger'
 import { ViewCounter } from '../../core/cache/viewCounter'
+
+const log = logger.child({ context: 'cover' })
 
 // TODO: imporve filter of query parameters, pass a callback. use explicity instead of implicity
 
@@ -559,7 +562,7 @@ export class MangaService extends BaseService<IManga> {
     try {
       await publishCover(tempCover, manga.slug)
     } catch (error) {
-      console.warn(`[cover] could not publish cover of ${manga.slug}`, error)
+      log.warn({ err: error, slug: manga.slug }, 'could not publish the cover')
       await removeFile(tempCover)
       await this.repository.update({
         where: { id: manga.id },

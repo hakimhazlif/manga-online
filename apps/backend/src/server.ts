@@ -6,6 +6,9 @@ import { Config } from './config/config'
 import { RedisManager } from './config/redisManager'
 import { mailWorker } from './queue/mail.worker'
 import { Server } from 'http'
+import { logger } from './config/logger'
+
+const log = logger.child({ context: 'server' })
 
 const config = Config.getInstance()
 const port = config.port || 3000
@@ -34,7 +37,7 @@ async function start(): Promise<void> {
   if (shuttingDown) return
 
   httpServer = server.listen(port, () => {
-    console.log(`Server is running on ${clientUrl}`)
+    log.info(`Server is running on ${clientUrl}`)
   })
 }
 
@@ -46,11 +49,11 @@ async function gracefulShutdown(
   if (shuttingDown) return
   shuttingDown = true
 
-  console.log(`\n${reason} received. Shutting down gracefully...`)
+  log.info(`${reason} received. Shutting down gracefully...`)
 
   // Force-exit if something hangs (an open socket, a stuck connection) rather than leaving the process alive indefinitely. .unref() so this timer itself doesn't keep the process alive if shutdown finishes cleanly well before it fires.
   const forceExitTimer = setTimeout(() => {
-    console.error('Graseful shutdown timed out – forcing exit')
+    log.error('Graceful shutdown timed out – forcing exit')
     process.exit(1)
   }, 10000)
 
@@ -77,10 +80,10 @@ async function gracefulShutdown(
     await PrismaManager.getInstance().disconnect()
     await RedisManager.getInstance().close()
 
-    console.log('Cleanup complete. Exiting')
+    log.info('Cleanup complete. Exiting')
     process.exit(exitCode)
   } catch (error) {
-    console.log('Error during graceful shutdown:', error)
+    log.error({ err: error }, 'Error during graceful shutdown')
     process.exit(1)
   }
 }
@@ -92,12 +95,12 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT')) // Ctrl+C in dev
 // in an undefined state indefinitely — attempt the same clean shutdown
 // rather than crashing without releasing DB/Redis connections.
 process.on('uncaughtException', (error) => {
-  console.log('Uncaught exception:', error)
+  log.fatal({ err: error }, 'Uncaught exception')
   void gracefulShutdown('uncaughtException', 1)
 })
 
 process.on('unhandledRejection', (reason) => {
-  console.log('Unhandled promise rejection:', reason)
+  log.fatal({ err: reason }, 'Unhandled promise rejection')
   void gracefulShutdown('unhandledRejection', 1)
 })
 

@@ -10,6 +10,9 @@ import { OkResponse } from '../../utils/response/OkResponse'
 import { OkResponseWithMetadata } from '../../utils/response/OkResponseWithMetadata'
 import { WhereCondition } from '../../core/ports/RepositoryOptions'
 import { IUser } from './user.interface'
+import { logger } from '../../config/logger'
+
+const log = logger.child({ context: 'user' })
 
 export class UserController {
   constructor(private readonly userService: UserService) {}
@@ -89,7 +92,7 @@ export class UserController {
         )
         await fs.unlink(oldPath)
       } catch (error) {
-        console.error('فشل حذف الـavatar القديم', error)
+        log.error({ err: error }, 'فشل حذف الـavatar القديم')
       }
     }
 

@@ -23,6 +23,9 @@ import { WhereCondition } from '../../core/ports/RepositoryOptions'
 import { SyncPagesDto } from './page/dto/sync-pages.dto'
 import { Op } from '../../core/constants/Operators'
 import { isAdmin } from '../../utils/permissions/requestPermissions'
+import { logger } from '../../config/logger'
+
+const log = logger.child({ context: 'chapter' })
 
 const FORBIDDEN_MESSAGE = 'غير مسموح لك بالقيام بهذا الإجراء'
 
@@ -328,7 +331,7 @@ export class ChapterController extends BaseController<
       // so the client sees a failed download. Only log real faults.
       const { code } = error as NodeJS.ErrnoException
       if (code !== 'ERR_STREAM_PREMATURE_CLOSE')
-        console.error('[download] could not send the chapter archive', error)
+        log.error({ err: error }, 'could not send the chapter archive')
     }
   })
 }

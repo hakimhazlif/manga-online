@@ -2,6 +2,9 @@ import axios from 'axios'
 import { configController } from '../../../../config/instances'
 import AppError from '../../../../utils/error/AppError'
 import { OAuthProvider, OAuthTokens } from './OAuthProvider'
+import { logger } from '../../../../config/logger'
+
+const log = logger.child({ context: 'oauth' })
 
 export class GoogleOAuthProvider implements OAuthProvider {
   public async getOAuthTokens(code: string): Promise<OAuthTokens> {
@@ -29,7 +32,7 @@ export class GoogleOAuthProvider implements OAuthProvider {
         idToken: res.data.id_token
       }
     } catch (error) {
-      console.error('Failed to fetch Google OAuth Tokens')
+      log.error('failed to fetch the Google OAuth tokens')
       throw new AppError('فشل في الحصول على Google tokens', 401)
     }
   }
@@ -47,7 +50,7 @@ export class GoogleOAuthProvider implements OAuthProvider {
 
       return res.data
     } catch (error) {
-      console.error('Failed to fetch Google user')
+      log.error('failed to fetch the Google user')
       throw new AppError('فشل في الحصول على بيانات المستخدم من Google', 401)
     }
   }

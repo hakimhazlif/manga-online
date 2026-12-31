@@ -9,6 +9,9 @@ import { IMangaComment } from './manga/mangaComment.inteface'
 import { IChapterComment } from './chapter/chapterComment.inteface'
 import { IPostComment } from './post/postComment.inteface'
 import { CommentModelName } from './comment.service'
+import { logger } from '../../config/logger'
+
+const log = logger.child({ context: 'comment' })
 
 export type CommentImageConfig = {
   mangaComment: { comment: IMangaComment }
@@ -47,7 +50,7 @@ export class CommentImageService<
         // delete image file from server
         const imagePath = `public${img.imageUrl}`
         fs.unlink(imagePath, (err) => {
-          if (err) console.error('Error deleting image file:', err)
+          if (err) log.error({ err }, 'could not delete an image file')
         })
       })
   }

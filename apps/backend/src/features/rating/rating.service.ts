@@ -6,6 +6,9 @@ import { ratingSelector } from '../../adapters/prisma/selectors/rating.selector'
 import { commonSelector } from '../../adapters/prisma/selectors/common.selector'
 import { joinedUserSelector } from '../../adapters/prisma/selectors/user.selector'
 import { SelectConfig } from '../../core/ports/RepositoryOptions'
+import { logger } from '../../config/logger'
+
+const log = logger.child({ context: 'rating' })
 
 export class RatingService extends BaseService<IRating> {
   constructor(protected readonly ratingRepository: IBaseRepository<IRating>) {
@@ -52,7 +55,7 @@ export class RatingService extends BaseService<IRating> {
         where: { ipAddress },
         data: { userId, ipAddress: null }
       })
-      console.log('Rating merged')
+      log.debug({ userId }, 'guest ratings merged')
     } catch {
       // silent error
       // to prevent sign up/log in processes to fail, it must be silent.

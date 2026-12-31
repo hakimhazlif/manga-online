@@ -3,6 +3,9 @@ import { configController } from '../../../../config/instances'
 import AppError from '../../../../utils/error/AppError'
 import { OAuthProvider, OAuthTokens } from './OAuthProvider'
 import { OAuthSecurityService } from '../OauthSecurity.service'
+import { logger } from '../../../../config/logger'
+
+const log = logger.child({ context: 'oauth' })
 
 export class XOAuthProvider implements OAuthProvider {
   constructor(private readonly oauthSecurityService: OAuthSecurityService) {}
@@ -38,7 +41,7 @@ export class XOAuthProvider implements OAuthProvider {
 
       return { accessToken: res.data.access_token }
     } catch (error) {
-      console.error('Failed to fetch X OAuth Tokens')
+      log.error('failed to fetch the X OAuth tokens')
       throw new AppError('فشل في الحصول على X tokens', 401)
     }
   }
@@ -57,7 +60,7 @@ export class XOAuthProvider implements OAuthProvider {
 
       return res.data.data
     } catch (error) {
-      console.error('Failed to fetch X user')
+      log.error('failed to fetch the X user')
       throw new AppError('فشل في الحصول على بيانات المستخدم من X', 401)
     }
   }

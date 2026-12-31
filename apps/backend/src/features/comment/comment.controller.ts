@@ -17,6 +17,9 @@ import { OkResponse } from '../../utils/response/OkResponse'
 import { OkResponseWithMetadata } from '../../utils/response/OkResponseWithMetadata'
 import { CreatedResponse } from '../../utils/response/CreateResponse'
 import { WhereCondition } from '../../core/ports/RepositoryOptions'
+import { logger } from '../../config/logger'
+
+const log = logger.child({ context: 'comment' })
 
 export class CommentController<
   TModelName extends CommentModelName,
@@ -255,7 +258,7 @@ export class CommentController<
     if (item.images.length)
       item.images.forEach((img) =>
         fs.unlink(`public${img.imageUrl}`, (err) => {
-          if (err) console.error('Error deleting image file:', err)
+          if (err) log.error({ err }, 'could not delete an image file')
         })
       )
 
@@ -273,7 +276,7 @@ export class CommentController<
       newImages.forEach(async (img: string) => {
         // delete image file from server
         fs.unlink(`public${img}`, (err) => {
-          if (err) console.error('Error deleting image file:', err)
+          if (err) log.error({ err }, 'could not delete an image file')
         })
       })
 

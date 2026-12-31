@@ -15,6 +15,9 @@ import {
 import { PrismaFindArgs } from './prisma.args'
 import { LiteralObject, Primitive } from '../../core/ports/args'
 import { PrismaCreateArgs } from './prisma.methodArgs'
+import { logger } from '../../config/logger'
+
+const log = logger.child({ context: 'repository' })
 
 /**
  * PrismaConverter
@@ -49,9 +52,6 @@ export class PrismaConverter {
     selectorConfig?: ModelSelectorConfig
   ): PrismaFindArgs {
     const args: PrismaFindArgs = {}
-
-    // console.log('Converter: convert options:', options)
-    // console.log('Converter: selectorConfig:', selectorConfig)
 
     if (options.where) {
       args.where = this.convertWhere(options.where)
@@ -237,7 +237,7 @@ export class PrismaConverter {
       // also live under that relation's own `select` (same Prisma rule
       // applied recursively).
       const nestedMode = value.select ? 'select' : mode
-      console.log('nested mode', nestedMode)
+      log.trace({ nestedMode }, 'nested mode')
       entry[nestedMode === 'select' ? 'select' : 'include'] = {
         ...entry[nestedMode === 'select' ? 'select' : 'include'],
         ...this.convertInclude(value.include, nestedMode)

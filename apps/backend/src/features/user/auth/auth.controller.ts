@@ -30,6 +30,9 @@ import {
 import { UpdateUserDto } from '../dto/update-user.dto'
 import { mailQueue } from '../../../queue/mail.queue'
 import { RatingService } from '../../rating/rating.service'
+import { logger } from '../../../config/logger'
+
+const log = logger.child({ context: 'auth' })
 
 export const buildFindUserById = (user: IUser) => ({
   where: { id: user.id },
@@ -51,8 +54,6 @@ export class AuthController {
       roleId: res.locals.roleId // From roleController.getRoleId('User') middleware
     }
 
-    // console.log('Signup: started', createUserDto)
-
     const result = await this.userService.checkTakenAccount(createUserDto)
 
     switch (result) {
@@ -69,12 +70,8 @@ export class AuthController {
         )
     }
 
-    // console.log('Signup: the duplicated account check has been passed')
-
     // create new user
     const user = await this.userService.createUser(createUserDto)
-
-    // console.log('Signup: the new account has been created', user)
 
     // send verified token to email
     this.sendTokenViaEmail(res, user, 'confirm-signup')
@@ -119,7 +116,6 @@ export class AuthController {
     catchAsync(async (req, res, next) => {
       const { token } = req.params
 
-      // console.log('verifyToken: token:', token)
       if (!token) return next(new AppError('Token غير صالح', 400))
 
       // verifies token
@@ -127,8 +123,6 @@ export class AuthController {
         token,
         String(configController.jwtVerificationSecret)
       )
-
-      // console.log('verifyToken: decoded:', decoded)
 
       // We except JwtPayload rather than string.
       // If decoded was a string, we definitely assume there is a problem to decode our token
@@ -146,14 +140,6 @@ export class AuthController {
           emailChangeToken: true
         }
       })
-
-      // console.log('verifyToken: user is found:', user, {
-      //   process,
-      //   isVerified: user.isVerified,
-      //   verificationToken: user.verificationToken,
-      //   pendingEmail: user.pendingEmail,
-      //   emailChangeToken: user.emailChangeToken
-      // })
 
       if (!user.verificationToken && process === 'signup-verification')
         return next(
@@ -192,18 +178,10 @@ export class AuthController {
       const expectedEmail =
         process === 'signup-verification' ? user.email : user.pendingEmail
 
-      // console.log('verifyToken: expectedEmail:', {
-      //   expectedEmail,
-      //   decoded,
-      //   pendingEmail: user.pendingEmail,
-      //   email: user.email,
-      //   process
-      // })
       if (decoded.email !== expectedEmail) {
         return next(new AppError('الرابط غير صالح', 400))
       }
 
-      // console.log('verifyToken: All guards and checkes are passed')
       // if returns null
       const {
         verificationToken,
@@ -277,7 +255,7 @@ export class AuthController {
     try {
       await this.authService.clearRefreshTokensFromDB(user.id)
     } catch (error) {
-      console.error(error)
+      log.error({ err: error }, 'could not clear the refresh tokens')
       // Don't block logout if DB update fails
     }
 
@@ -633,8 +611,6 @@ export class AuthController {
       email: expectedEmail
     })
     const hashedToken = this.token.tokenHash(token)
-
-    // console.log('sendTokenViaEmail:', { token, hashedToken })
 
     const updateUserDto: { update: UpdateUserDto; reset: UpdateUserDto } =
       process === 'confirm-signup'

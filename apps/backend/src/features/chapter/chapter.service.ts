@@ -42,6 +42,9 @@ import { planPageSync } from './utils/pageSync'
 import { ChapterArchive } from './types/chapterArchive'
 import { JpegPage } from './types/jpegPage'
 import { isPathSegment } from '../../utils/isPathSegment'
+import { logger } from '../../config/logger'
+
+const log = logger.child({ context: 'chapter' })
 
 // Page writes touch up to 500 rows; the Prisma default timeout is 5 s.
 const PAGES_TRANSACTION: TransactionRunOptions = {
@@ -84,7 +87,10 @@ export class ChapterService extends BaseService<IChapter> {
       await this.incrementBy({ where: { id }, field: 'views', value: 1 })
       return true
     } catch (error) {
-      console.error('[views] could not increment the chapter views', error)
+      log.error(
+        { err: error, chapterId: id },
+        'could not increment the chapter views'
+      )
       return false
     }
   }
@@ -304,7 +310,7 @@ export class ChapterService extends BaseService<IChapter> {
         .jpeg({ quality: 90 })
         .toBuffer()
     } catch (error) {
-      console.warn(`[download] skipped an unreadable image: ${file}`, error)
+      log.warn({ err: error, file }, 'download skipped an unreadable image')
       return null
     }
   }
@@ -455,7 +461,7 @@ export class ChapterService extends BaseService<IChapter> {
       return await this.update({ where: { id }, update })
     } catch (error) {
       await moveChapterDirectory(to, from).catch((moveError) =>
-        console.error('[pages] could not restore the chapter folder', moveError)
+        log.error({ err: moveError }, 'could not restore the chapter folder')
       )
       throw error
     }

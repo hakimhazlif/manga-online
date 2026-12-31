@@ -2,6 +2,7 @@ import { Queue } from 'bullmq'
 import { IUser } from '../features/user/user.interface'
 import { TemplateNames } from '../utils/mail/MailTemplate'
 import { RedisManager } from '../config/redisManager'
+import { logger } from '../config/logger'
 
 export interface MailJobData {
   username: string
@@ -31,3 +32,8 @@ export const mailQueue = new Queue<MailJobData>(MAIL_QUEUE_NAME, {
     removeOnFail: { age: 7 * 24 * 60 * 60 }
   }
 })
+
+// Without a listener BullMQ prints the errors as plain text itself
+mailQueue.on('error', (err) =>
+  logger.error({ context: 'queue', err }, 'mailQueue error')
+)

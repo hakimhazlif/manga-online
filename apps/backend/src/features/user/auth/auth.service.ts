@@ -19,6 +19,9 @@ import {
   lockoutMinutesRemaining
 } from '../../../utils/lockout'
 import { buildFindUserById } from './auth.controller'
+import { logger } from '../../../config/logger'
+
+const log = logger.child({ context: 'auth' })
 
 export class AuthService {
   constructor(
@@ -113,7 +116,7 @@ export class AuthService {
       })
 
       if (failedAttempt.lockedUntil) {
-        console.log('expected status: 429')
+        log.info('login locked after too many failed attempts (429)')
         throw new AppError(
           'عدد المحاولات الخاطئة كبير جدًا. تم حظر الحساب لمدة 15 دقيقة.',
           429
