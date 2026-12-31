@@ -25,7 +25,6 @@ import { JSDOM } from 'jsdom'
 import hpp from 'hpp'
 import compression from 'compression'
 import helmet from 'helmet'
-import path from 'path'
 import http from 'http'
 import { Socket, Server } from 'socket.io'
 import rateLimit from 'express-rate-limit'
@@ -34,6 +33,7 @@ import { mailWorker } from './queue/mail.worker'
 import { Config } from './config/config'
 import { createCorsOptions } from './config/cors'
 import { logger } from './config/logger'
+import { shouldServeStatic, UPLOADS_ROOT } from './config/storage'
 import {
   bindRequestContext,
   createRequestLogger
@@ -111,11 +111,11 @@ app.use(hpp())
 
 app.use(compression())
 
-const publicPath = path.join(process.cwd(), 'public')
-app.use(express.static(publicPath))
+// In production nginx serves the uploads directory itself
+if (shouldServeStatic(process.env)) app.use(express.static(UPLOADS_ROOT))
 
-// Covers uploaded before WebP covers live on the legacy host. `express.static`
-// above already served every cover that exists here.
+// Covers uploaded before WebP covers live on the legacy host. Every cover that
+// exists here was already served, by `express.static` above or by nginx.
 app.get('/img/manga/:slug/cover.webp', (req, res) => {
   const legacyBase = process.env.LEGACY_ASSETS_URL ?? 'https://www.onma.me'
   const slug = encodeURIComponent(req.params.slug)
