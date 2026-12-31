@@ -51,6 +51,14 @@ export class Config {
     Number(process.env.SHUTDOWN_DRAIN_SECONDS || 5) * 1000
   public readonly redisUrl: string = process.env.REDIS_URL || ''
 
+  /**
+   * Whether the API process also runs the mail worker, a convenience outside
+   * production. Unset: on unless `NODE_ENV` is production.
+   */
+  public readonly embeddedWorker: boolean = process.env.EMBEDDED_WORKER
+    ? process.env.EMBEDDED_WORKER === 'true'
+    : this.nodeEnv !== 'production'
+
   static getInstance(): Config {
     if (!this.instance) {
       this.instance = new Config()

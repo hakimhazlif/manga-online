@@ -111,6 +111,13 @@ export function validateEnv(env: Env): string[] {
   if (has('SERVE_STATIC') && !['true', 'false'].includes(env.SERVE_STATIC!))
     problems.push('SERVE_STATIC must be true or false')
 
+  // A typo would silently leave the worker off and the mail unsent
+  if (
+    has('EMBEDDED_WORKER') &&
+    !['true', 'false'].includes(env.EMBEDDED_WORKER as string)
+  )
+    problems.push('EMBEDDED_WORKER must be true or false')
+
   // Without the URL the cache would be silently off
   if (env.CACHE_ENABLED === 'true' && !has('CACHE_REDIS_URL'))
     problems.push('CACHE_REDIS_URL is missing (CACHE_ENABLED is true)')

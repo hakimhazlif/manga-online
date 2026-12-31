@@ -49,6 +49,7 @@ describe('validateEnv', () => {
       JWT_ACCESS_EXPIRATION: '15m',
       SHUTDOWN_DRAIN_SECONDS: '5s',
       BREVO_PORT: 'smtp',
+      EMBEDDED_WORKER: 'yes',
       CACHE_ENABLED: 'true'
     })
 
@@ -59,6 +60,7 @@ describe('validateEnv', () => {
       'JWT_ACCESS_EXPIRATION must be a positive whole number',
       'SHUTDOWN_DRAIN_SECONDS must be a whole number, 0 or more',
       'BREVO_PORT must be a port number',
+      'EMBEDDED_WORKER must be true or false',
       'CACHE_REDIS_URL is missing (CACHE_ENABLED is true)'
     ])
     expect(problems.join()).not.toContain('short-secret')
