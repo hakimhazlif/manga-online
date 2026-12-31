@@ -146,8 +146,6 @@ export default (
   let error = { ...err }
   error.message = err.message // I have to add this because I send error from userService
 
-  console.log('ERROR:', error)
-
   switch (error.code) {
     case 'P2000': {
       error = handlePrismaLongEntryError(error)
@@ -187,8 +185,16 @@ export default (
   } else {
     sendErrorDev(err, res)
   }
+
+  // The level follows the status that was sent: a Prisma error becomes a 4xx
+  log[res.statusCode >= 500 ? 'error' : 'info'](
+    { err, statusCode: res.statusCode, reqId: req.id },
+    `request failed: ${err.message}`
+  )
 }
 ```
+
+The error is logged once, with the request id, after the response: `error` for a 5xx, `info` for a 4xx (see [Logging](./logging.md)).
 
 ### Development vs Production
 
@@ -212,7 +218,7 @@ Database errors come from Prisma (`PrismaClientKnownRequestError`) and are ident
 | ---------------- | --------------------------------------------------------------- | ------ | ----------------------------------------------------- |
 | `P2000`          | `handlePrismaLongEntryError` (`handleLongEntry.error.ts`)       | 400    | A value is too long for its column                    |
 | `P2001`          | `handleWhereConditionNotFoundError` (`handleNotFound.error.ts`) | 404    | The record searched for in the `where` does not exist |
-| `P2002`          | `handlePrismaDuplicateError` (`handleDuplicate.error.ts`)       | 400    | A unique constraint failed (409 for a chapter slug)   |
+| `P2002`          | `handlePrismaDuplicateError` (`handleDuplicate.error.ts`)       | 400    | A unique constraint failed                            |
 | `P2003`          | `handleForeignKeyConstraintError` (`handleForeignKey.error.ts`) | 409    | A foreign key constraint failed                       |
 | `P2004`          | inline                                                          | 500    | A database constraint failed; generic message         |
 | `P2005`, `P2006` | `handleInvalidValueError` (`handleInvalidValue.error.ts`)       | 400    | A value is not valid for its field                    |

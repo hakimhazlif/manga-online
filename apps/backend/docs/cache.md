@@ -103,7 +103,7 @@ export interface CacheStore {
 | `prefix`        | `cache`   | Start of every key; `flush()` deletes only the keys of this prefix            |
 | `maxEntryBytes` | `1000000` | Entries larger than this are not cached                                       |
 | `ttlJitter`     | `0.1`     | `0.1` = the TTL varies by +-10 %, so entries do not all expire together       |
-| `logger`        | `console` | Receives the failures (one line per 10 seconds)                               |
+| `logger`        | pino      | Receives the failures (one line per 10 seconds)                               |
 
 `isEnabled` is a property (`cacheService.isEnabled`), not a method. The store factory is called once, the first time the cache is really used.
 
@@ -361,7 +361,7 @@ async countView(id: string, viewer: string): Promise<boolean> {
     await this.incrementBy({ where: { id }, field: 'views', value: 1 })
     return true
   } catch (error) {
-    console.error('[views] could not increment the chapter views', error)
+    log.error({ err: error, chapterId: id }, 'could not increment the chapter views')
     return false
   }
 }
