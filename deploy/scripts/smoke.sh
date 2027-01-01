@@ -11,6 +11,8 @@ check() { # name url expected-status
 
 check "nginx"                "$BASE/nginx-health" 200
 check "frontend /healthz"    "$BASE/healthz" 200
+check "backend /health"      "$BASE/health" 200
+check "backend /ready"       "$BASE/ready" 200
 check "backend via /api/v4"  "$BASE/api/v4/manga" 200
 check "unknown api route"    "$BASE/api/v4/does-not-exist" 404
 check "socket.io handshake"  "$BASE/socket.io/?EIO=4&transport=polling" 200
