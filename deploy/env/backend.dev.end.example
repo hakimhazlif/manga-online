@@ -24,6 +24,28 @@ BREVO_PORT=
 BREVO_USERNAME=
 BREVO_PASSWORD=
 
+# Host of the covers uploaded before WebP covers (fallback of /img/manga/:slug/cover.webp)
 LEGACY_ASSETS_URL=https://www.onma.me
+
+# Rate limits: requests per minute and IP (defaults 10 and 10)
 SEARCH_RATE_LIMIT=1000
 DOWNLOAD_RATE_LIMIT=1000
+
+# fatal | error | warn | info | debug | trace | silent
+# Default: info in production, debug in development, warn in e2e, silent in tests
+LOG_LEVEL=debug
+
+# Shutdown: seconds between GET /ready failing and the server closing (default 5; 0 makes Ctrl+C immediate in development)
+SHUTDOWN_DRAIN_SECONDS=5
+
+# Run the mail worker inside the API process. Unset: true, except in production (false). With false, start it too: npm run dev:worker (or start:worker)
+EMBEDDED_WORKER=true
+
+# Uploads: every uploaded and generated file (covers, pages, avatars, comment images). Default: ./public. In production, mount one volume here.
+UPLOADS_DIR=/app/public
+
+# Whether the app serves those files itself. Default: true, except in production, where nginx serves them.
+SERVE_STATIC=true
+
+# Dashboard e2e seed only: ISO date used as "now" (default: the current time)
+# DASHBOARD_SEED_ANCHOR=2026-01-01T00:00:00Z
