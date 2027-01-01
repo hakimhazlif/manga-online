@@ -5,14 +5,14 @@ BASE = -f compose.base.yml
 APP  = -f compose.app.yml
 DEV  = docker compose --env-file env/dev.env  $(BASE) $(APP) -f compose.dev.yml
 TEST = docker compose --env-file env/test.env $(BASE) $(APP) -f compose.test.yml
-PROD = docker compose --env-file env/prod.env $(BASE) $(APP) -f compose.prod.yml
+PROD = docker compose -f docker-compose.prod.yml
 
 # make images REGISTRY=registry.example.com/manga TAG=<commit-sha>   (add PUSH=1 to push)
 # make images REGISTRY=registry.example.com TAG=$(git rev-parse --short HEAD)
 REGISTRY ?= ghcr.io/HakimHazlif
 TAG ?= latest
 
-.PHONY: dev-up dev-infra dev-logs dev-down dev-reset test-up test-smoke test-down images prod-pull prod-up prod-down prod-logs config
+.PHONY: prod-build dev-up dev-infra dev-logs dev-down dev-reset test-up test-smoke test-down images prod-pull prod-up prod-down prod-logs config
 
 dev-up:     ; $(DEV) up -d --build --wait
 dev-infra:  ; $(DEV) up -d --wait postgres redis redis-cache
@@ -35,6 +35,7 @@ images:
 	  docker push $(REGISTRY)/manga-online-frontend:$(TAG); \
 	fi
 
+prod-build: ; $(PROD) build
 prod-pull:  ; $(PROD) pull
 prod-up:    ; $(PROD) up -d --wait
 prod-down:  ; $(PROD) down
