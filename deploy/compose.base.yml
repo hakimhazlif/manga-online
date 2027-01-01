@@ -3,6 +3,7 @@
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
@@ -19,6 +20,7 @@ services:
   # Mail queue (BullMQ): needs "noeviction" and persistence.
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
     command: >
@@ -41,6 +43,7 @@ services:
   # Cache: a separate Redis, because a cache needs "allkeys-lru" with a memory limit and no persistence.
   redis-cache:
     image: redis:7-alpine
+    restart: unless-stopped
     environment:
       CACHE_REDIS_PASSWORD: ${CACHE_REDIS_PASSWORD:?set CACHE_REDIS_PASSWORD}
     command: >

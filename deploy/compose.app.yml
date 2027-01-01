@@ -8,7 +8,7 @@ services:
     image: ${BACKEND_MIGRATE_IMAGE:?set BACKEND_MIGRATE_IMAGE}
     restart: 'no'
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:${POSTGRES_PORT}/${POSTGRES_DB}
     depends_on:
       postgres:
         condition: service_healthy
@@ -21,10 +21,10 @@ services:
     environment: &backend-environment
       NODE_ENV: production
       PORT: '8500'
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:${POSTGRES_PORT}/${POSTGRES_DB}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:${REDIS_PORT}
       CACHE_ENABLED: 'true'
-      CACHE_REDIS_URL: redis://:${CACHE_REDIS_PASSWORD}@redis-cache:6379
+      CACHE_REDIS_URL: redis://:${CACHE_REDIS_PASSWORD}@redis-cache:${CACHE_REDIS_PORT}
     volumes:
       - media:/app/apps/backend/public
     depends_on:
@@ -39,21 +39,24 @@ services:
         - CMD
         - node
         - -e
-        - "require('net').connect(8500,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"
+        - "fetch('http://127.0.0.1:8500/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
       interval: 15s
       timeout: 5s
       start_period: 40s
       retries: 5
-    stop_grace_period: 15s
+    # The API drains (SHUTDOWN_DRAIN_SECONDS) before it closes
+    stop_grace_period: 20s
     networks: [internal]
 
   # Sends the queued e-mails. Same image and settings as the API, which runs no worker in production.
   worker:
     image: ${BACKEND_IMAGE:?set BACKEND_IMAGE}
-    command: ['node', 'dist/src/worker.js']
+    command: ['node', 'dist/worker.js']
     restart: unless-stopped
     env_file: ${BACKEND_ENV_FILE:?set BACKEND_ENV_FILE}
     environment: *backend-environment
+    volumes:
+      - media:/app/apps/backend/public:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -73,6 +76,7 @@ services:
     environment:
       # Read at runtime by the server side of Next.js (the browser uses its own origin).
       SERVER_URL: http://backend:8500
+      BROWSER_SERVER_URL: ''
     depends_on:
       backend:
         condition: service_healthy
@@ -97,6 +101,7 @@ services:
       FRONTEND_UPSTREAM: frontend:3000
     volumes:
       - ./nginx/templates:/etc/nginx/templates:ro
+      - ./nginx/snippets:/etc/nginx/snippets:ro
       - media:/srv/media:ro
     depends_on:
       backend:

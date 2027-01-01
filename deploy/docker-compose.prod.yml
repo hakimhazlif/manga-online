@@ -1,0 +1,9 @@
+# The production stack in one file: docker compose -f docker-compose.prod.yml up -d --build --wait
+# The services live in the three files below, which dev and test share. Settings come from env/prod.env.
+name: manga-online-prod
+include:
+  - path:
+      - compose.base.yml
+      - compose.app.yml
+      - compose.prod.yml
+    env_file: env/prod.env
