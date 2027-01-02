@@ -30,18 +30,19 @@ Service names: the API is `backend` (the frontend image has `http://backend:8500
    It writes `env/prod.env` and `env/backend.prod.env` with random secrets and a self-signed certificate in `certs/`.
    Existing files are left alone.
 
-3. Fill in `EMAIL_FROM` and the `SMTP_*` values in `env/backend.prod.env` using this command:
+3. Fill in `EMAIL_FROM`, the `SMTP_*` values, and `OAUTH` configuration in `env/backend.prod.env` using these two commands:
 
-```sh
+   ```sh
+   scripts/setup_smtp.sh
+   scripts/setup_oauth.sh
+   ```
 
-```
+Both scripts require `env/backend.prod.env` to exist, so make sure you run `scripts/setup.sh` first for initialize deployment. Afterward, you can run either script separately to configure or update its respective settings without affecting the other configuration.
 
-The API does not start without them. 4. Set up TLS and the proxy:
+4. Set up TLS and the proxy:
 
-- Replace `certs/origin.crt` and `certs/origin.key` with your provider's origin certificate. The self-signed one is
-  only accepted by a proxy that does not verify the origin.
-- List your proxy's address ranges in `nginx/server.d/trusted-proxies.conf`. **Without them every visitor has the
-  proxy's address and shares one rate limit.**
+- Replace `certs/origin.crt` and `certs/origin.key` with your provider's origin certificate. The self-signed one is only accepted by a proxy that does not verify the origin.
+- List your proxy's address ranges in `nginx/server.d/trusted-proxies.conf`. **Without them every visitor has the proxy's address and shares one rate limit.**
 - Allow ports 80 and 443 only from the proxy, in your host's firewall. Docker's published ports bypass `ufw`.
 
 5. Build and start:
@@ -56,13 +57,11 @@ To run them by hand: `dc run --rm migrate`.
 
 ### An empty database is not usable yet
 
-The migrations create the tables but **no roles or permissions**, so sign-up and every permission check fail until the
-data is there. Restore the dump that you verified as described in README section 7, before opening the site.
+The migrations create the tables but **no roles or permissions**, so sign-up and every permission check fail until the data is there. Restore the dump that you verified as described in README section 7, before opening the site.
 
 ### Uploaded files
 
-Uploads are kept in the `media` volume. A new volume gets `img/manga`, `img/users` and `img/comments` from the image,
-so there is nothing to create by hand. To add the legacy images:
+Uploads are kept in the `media` volume. A new volume gets `img/manga`, `img/users` and `img/comments` from the image, so there is nothing to create by hand. To add the legacy images:
 
 ```sh
 dc cp ./img/. backend:/app/apps/backend/public/img/
@@ -71,39 +70,37 @@ dc exec -u root backend chown -R node:node /app/apps/backend/public
 
 ## Updating
 
-Each release gets its own image tag, so that the previous one stays available for a rollback.
+Each release gets its own Docker image tag (based on the Git commit), so previous images remain available for rollback.
+
+The deployment script supports two modes:
+
+| Mode | Command              | Description                                                                                                                                                                                        |
+| ---- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `1`  | `script/deploy.sh 1` | **Build images locally.** Builds Docker images from the latest source code. Use this for the first deployment or when you need to build images on the server.                                      |
+| `2`  | `script/deploy.sh 2` | **Pull prebuilt images.** Downloads the corresponding Docker images from the registry. Use this for regular deployments when updated images have already been built and published to the registry. |
+
+If no mode is provided, the script displays an interactive menu and asks you to choose.
+
+### Deployment procedure
 
 ```sh
-# 1. Back up the database
-dc exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > ~/manga-$(date +%F-%H%M).dump
+# Back up the database
+script/save_db_backup.sh
 
-# 2. Pull, and note the tag that is running now
-git pull
-grep _IMAGE= env/prod.env
-TAG=$(git rev-parse --short HEAD)
-sed -i -E "s#^((BACKEND|BACKEND_MIGRATE|FRONTEND)_IMAGE=.*):[^:/]*\$#\1:$TAG#" env/prod.env
+# First deployment: build images locally
+script/deploy.sh 1
 
-# 3. Build (the old containers keep serving)
-dc build
-
-# 4. Migrate
-dc run --rm migrate
-
-# 5. Restart the API, then the worker, then the rest
-dc up -d --no-deps --wait backend
-dc up -d --no-deps worker
-dc up -d --no-deps --wait frontend
-dc up -d --no-deps --force-recreate --wait nginx
+# Or, for regular deployments: pull prebuilt images
+script/deploy.sh 2
 ```
 
-Always recreate `nginx` last: it looks up the addresses of `backend` and `frontend` only when it starts, and this also
-loads changes to its configuration. With one server there is a short interruption while containers are replaced.
+Always recreate `nginx` last. It resolves the addresses of `backend` and `frontend` when it starts, so recreating it after the application containers ensures it uses their current addresses. This also applies configuration changes.
 
-With images from GHCR, set the new tag in `env/prod.env` and replace step 3 with `dc pull`.
+With a single server, there may be a short interruption while containers are replaced.
 
 ## Rolling back
 
-Put the previous tag back in the three `*_IMAGE` values of `env/prod.env`, then:
+the `script/deploy.sh` puts the previous tag back in the three `*_IMAGE` values of `env/prod.env`, then:
 
 ```sh
 dc up -d --no-deps --no-build --wait backend
@@ -132,8 +129,7 @@ dc logs --since=1h nginx
 dc logs backend | grep REQUEST_ID     # the X-Request-Id of a response; nginx prints it as id=
 ```
 
-Each container keeps at most 5 log files of 10 MB. `GET /health` says the process answers; `GET /ready` checks the
-database, the queue Redis, the uploads folder and the cache.
+Each container keeps at most 5 log files of 10 MB. `GET /health` says the process answers; `GET /ready` checks the database, the queue Redis, the uploads folder and the cache.
 
 Never run `dc down -v`: it deletes the database, the queue and the uploads.
 
@@ -143,14 +139,14 @@ Both files stay on the server, readable only by you, and are never committed.
 
 ### `env/prod.env` (compose)
 
-| Variable                                                   | Meaning                                                                                                                                 |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`        | Database account. Letters, digits, `-` and `_` only. Used when the volume is created: changing them later does not change the database. |
-| `REDIS_PASSWORD`, `CACHE_REDIS_PASSWORD`                   | Queue Redis and cache Redis                                                                                                             |
-| `BACKEND_IMAGE`, `BACKEND_MIGRATE_IMAGE`, `FRONTEND_IMAGE` | Image names with tags                                                                                                                   |
-| `BACKEND_ENV_FILE`                                         | `./env/backend.prod.env`                                                                                                                |
-| `HTTP_PORT`, `HTTPS_PORT`                                  | Published ports (default 80, 443)                                                                                                       |
-| `FRONTEND_IGNORE_TYPE_ERRORS`                              | `true` while the frontend has TypeScript errors, otherwise its image does not build                                                     |
+| Variable                                                                   | Meaning                                                                                                                                 |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_USER`, `POSTGRES_PORT`, `POSTGRES_PASSWORD`, `POSTGRES_DB`       | Database account. Letters, digits, `-` and `_` only. Used when the volume is created: changing them later does not change the database. |
+| `REDIS_PASSWORD`, `CACHE_REDIS_PASSWORD`, `REDIS_PORT`, `CACHE_REDIS_PORT` | Queue Redis and cache Redis                                                                                                             |
+| `BACKEND_IMAGE`, `BACKEND_MIGRATE_IMAGE`, `FRONTEND_IMAGE`                 | Image names with tags                                                                                                                   |
+| `BACKEND_ENV_FILE`                                                         | `./env/backend.prod.env`                                                                                                                |
+| `HTTP_PORT`, `HTTPS_PORT`                                                  | Published ports (default 80, 443)                                                                                                       |
+| `FRONTEND_IGNORE_TYPE_ERRORS`                                              | `true` while the frontend has TypeScript errors, otherwise its image does not build                                                     |
 
 ### `env/backend.prod.env` (API and worker)
 
@@ -172,8 +168,5 @@ The database pool settings (`DB_*` in `env/prod.env.example`) have working defau
 
 ## Limits of a proxy in front
 
-The proxy applies its own limits before nginx does. Cloudflare, for example, accepts request bodies of
-[100 MB on Free and Pro plans](https://developers.cloudflare.com/workers/platform/limits/) and
-[waits about two minutes for a response](https://developers.cloudflare.com/fundamentals/reference/connection-limits/).
-nginx allows 1 GB and 10 minutes for chapter uploads, so large chapters fail at such a proxy. Upload them through an
-address that bypasses it, or add chunked uploads to the application.
+The proxy applies its own limits before nginx does. Cloudflare, for example, accepts request bodies of [100 MB on Free and Pro plans](https://developers.cloudflare.com/workers/platform/limits/) and [waits about two minutes for a response](https://developers.cloudflare.com/fundamentals/reference/connection-limits/).
+nginx allows 1 GB and 10 minutes for chapter uploads, so large chapters fail at such a proxy. Upload them through an address that bypasses it, or add chunked uploads to the application.
