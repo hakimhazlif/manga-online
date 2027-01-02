@@ -9,10 +9,10 @@ const good: Env = {
   JWT_REFRESH_SECRET: 'r'.repeat(32),
   JWT_VERIFICATION_SECRET: 'v'.repeat(32),
   EMAIL_FROM: 'no-reply@manga.example.com',
-  BREVO_HOST: 'smtp-relay.brevo.com',
-  BREVO_PORT: '587',
-  BREVO_USERNAME: 'user',
-  BREVO_PASSWORD: 'password'
+  SMTP_HOST: 'smtp-relay.brevo.com',
+  SMTP_PORT: '587',
+  SMTP_USERNAME: 'user',
+  SMTP_PASSWORD: 'password'
 }
 
 const run = (env: Env) => {
@@ -48,7 +48,7 @@ describe('validateEnv', () => {
       JWT_VERIFICATION_SECRET: 'x'.repeat(40),
       JWT_ACCESS_EXPIRATION: '15m',
       SHUTDOWN_DRAIN_SECONDS: '5s',
-      BREVO_PORT: 'smtp',
+      SMTP_PORT: 'smtp',
       EMBEDDED_WORKER: 'yes',
       CACHE_ENABLED: 'true'
     })
@@ -59,7 +59,7 @@ describe('validateEnv', () => {
       'JWT_VERIFICATION_SECRET must differ from JWT_REFRESH_SECRET',
       'JWT_ACCESS_EXPIRATION must be a positive whole number',
       'SHUTDOWN_DRAIN_SECONDS must be a whole number, 0 or more',
-      'BREVO_PORT must be a port number',
+      'SMTP_PORT must be a port number',
       'EMBEDDED_WORKER must be true or false',
       'CACHE_REDIS_URL is missing (CACHE_ENABLED is true)'
     ])

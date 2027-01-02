@@ -249,7 +249,7 @@ block content
 
 | `NODE_ENV`                  | Transport                                                          | Variables                                                      |
 | --------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------- |
-| `production`                | SMTP through Brevo                                                 | `BREVO_HOST`, `BREVO_PORT`, `BREVO_USERNAME`, `BREVO_PASSWORD` |
+| `production`                | SMTP through Brevo                                                 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` |
 | `e2e`                       | `jsonTransport`: accepts the message and resolves, no network call | none                                                           |
 | anything else (development) | SMTP provider of your choice                                       | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USERNAME`, `EMAIL_PASSWORD` |
 

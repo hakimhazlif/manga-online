@@ -115,10 +115,10 @@ Create the backend environment files and configure the following variables.
 | `X_CLIENT_SECRET`               | X OAuth client secret                     | `<x-client-secret>`                             | `<x-client-secret>`                            | —                          |
 | `X_REDIRECT_URI`                | X OAuth callback URL                      | `https://www.domain.com/oauth2/x/callback`      | `http://localhost:8080/oauth2/x/callback`      | —                          |
 | `EMAIL_FROM`                    | Sender email address                      | `<sender@example.com>`                          | `<sender@example.com>`                         | `test@example.com`         |
-| `BREVO_HOST`                    | Brevo SMTP hostname                       | `smtp-relay.brevo.com`                          | `smtp-relay.brevo.com`                         | —                          |
-| `BREVO_PORT`                    | Brevo SMTP port                           | `587`                                           | `587`                                          | —                          |
-| `BREVO_USERNAME`                | Brevo SMTP username                       | `<brevo-username>`                              | `<brevo-username>`                             | —                          |
-| `BREVO_PASSWORD`                | Brevo SMTP password/API key               | `<brevo-password>`                              | `<brevo-password>`                             | —                          |
+| `SMTP_HOST`                    | SMTP hostname                       | `smtp-relay.brevo.com`                          | `smtp-relay.brevo.com`                         | —                          |
+| `SMTP_PORT`                    | SMTP port                           | `587`                                           | `587`                                          | —                          |
+| `SMTP_USERNAME`                | SMTP username                       | `<smtp-username>`                              | `<smtp-username>`                             | —                          |
+| `_PASSWORD`                | SMTP password/API key               | `<smtp-password>`                              | `<smtp-password>`                             | —                          |
 | `LEGACY_ASSETS_URL`             | Legacy manga assets base URL              | `https://www.domain.com`                        | `https://www.onma.me`                          | `https://www.onma.me`      |
 | `SEARCH_RATE_LIMIT`             | Maximum search requests allowed           | `<configured-limit>`                            | `<configured-limit>`                           | `1000`                     |
 | `DOWNLOAD_RATE_LIMIT`           | Maximum download requests allowed         | `<configured-limit>`                            | `<configured-limit>`                           | `1000`                     |

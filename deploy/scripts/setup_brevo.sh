@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# setup.sh must be run before setup_brevo.sh. if you did not, the script will exit with an error.
+# setup.sh must be run before setup_smtp.sh. if you did not, the script will exit with an error.
 set -eu
 cd "$(dirname "$0")/.."
 umask 077
@@ -12,12 +12,12 @@ if [ ! -f env/backend.prod.env ]; then
 fi
 
 
-for name in EMAIL_FROM BREVO_HOST BREVO_PORT BREVO_USERNAME BREVO_PASSWORD; do
+for name in EMAIL_FROM SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_PASSWORD; do
   case "$name" in
     EMAIL_FROM)
       enter_email_value env/backend.prod.env "$name"
       ;;
-    BREVO_PORT)
+    SMTP_PORT)
       enter_port_value env/backend.prod.env "$name"
       ;;
     *)

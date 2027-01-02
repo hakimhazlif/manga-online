@@ -10,12 +10,12 @@ export class Mail {
   private constructor() {
     if (process.env.NODE_ENV === 'production') {
       this.transporter = nodemailer.createTransport({
-        host: process.env.BREVO_HOST,
-        port: Number(process.env.BREVO_PORT),
+        host: process.env.SMTP_HOST,
+        port: Number(process.env.SMTP_PORT),
         secure: false,
         auth: {
-          user: process.env.BREVO_USERNAME,
-          pass: process.env.BREVO_PASSWORD
+          user: process.env.SMTP_USERNAME,
+          pass: process.env.SMTP_PASSWORD
         }
       })
     } else if (process.env.NODE_ENV === 'e2e') {

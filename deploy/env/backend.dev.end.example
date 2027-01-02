@@ -19,10 +19,10 @@ X_CLIENT_SECRET=
 X_REDIRECT_URI=http://localhost:8080/oauth2/x/callback
 
 EMAIL_FROM=dev@example.com
-BREVO_HOST=
-BREVO_PORT=
-BREVO_USERNAME=
-BREVO_PASSWORD=
+SMTP_HOST=
+SMTP_PORT=
+SMTP_USERNAME=
+SMTP_PASSWORD=
 
 # Host of the covers uploaded before WebP covers (fallback of /img/manga/:slug/cover.webp)
 LEGACY_ASSETS_URL=https://www.onma.me

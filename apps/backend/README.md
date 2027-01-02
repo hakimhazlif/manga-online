@@ -198,7 +198,7 @@ The application needs a `.env` file; the end-to-end tests need a `e2e.env` file.
 
 4. Each time you change an environment variable, restart the application.
 
-The server checks the environment at startup (`src/config/env.ts`). Unless `NODE_ENV` is `development`, `e2e` or `test`, it lists every problem and exits with code `1`; in those modes it only prints them. Production requires `DATABASE_URL`, `REDIS_URL`, `CLIENT_URL`, `EMAIL_FROM`, the `BREVO_*` variables and three JWT secrets of at least 32 characters, all different.
+The server checks the environment at startup (`src/config/env.ts`). Unless `NODE_ENV` is `development`, `e2e` or `test`, it lists every problem and exits with code `1`; in those modes it only prints them. Production requires `DATABASE_URL`, `REDIS_URL`, `CLIENT_URL`, `EMAIL_FROM`, the `SMTP_*` variables and three JWT secrets of at least 32 characters, all different.
 
 Notes:
 
@@ -238,7 +238,7 @@ Notes:
 | `X_API_KEY`, `X_KEY_SECRET`, `X_BEARER_TOKEN`, `X_ACCESS_TOKEN_SECRET`       | X API only           | Credentials of the X API                                                                                                   |                                                                                                                                                            |
 | `EMAIL_FROM`                                                                 | Yes                  | The sender address of the application's e-mails                                                                            |                                                                                                                                                            |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USERNAME`, `EMAIL_PASSWORD`               | Development          | SMTP provider used in development mode                                                                                     | Not used in production or in the e2e tests                                                                                                                 |
-| `BREVO_HOST`, `BREVO_PORT`, `BREVO_USERNAME`, `BREVO_PASSWORD`               | Production           | Brevo SMTP provider used in production mode                                                                                | Not used in development or in the e2e tests                                                                                                                |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`               | Production           | SMTP provider used in production mode                                                                                | Not used in development or in the e2e tests                                                                                                                |
 
 ### `e2e.env`
 
@@ -572,6 +572,6 @@ E-mails (account confirmation, password reset, e-mail change) are sent **asynchr
 | Mail module      | `src/utils/mail/` | `Mail.ts` (nodemailer), `MailProcessor.ts` (renders and sends), `MailTemplate.ts` (templates)                       |
 | Queue and worker | `src/queue/`      | `mail.queue.ts` and `mail.worker.ts`                                                                                |
 | Pug templates    | `src/view/email/` | One Pug file per mail                                                                                               |
-| SMTP provider    | `.env`            | `EMAIL_*` variables in development, `BREVO_*` variables in production; the e2e tests send nothing (`jsonTransport`) |
+| SMTP provider    | `.env`            | `EMAIL_*` variables in development, `SMTP_*` variables in production; the e2e tests send nothing (`jsonTransport`) |
 
 To add a new mail template: create the Pug file, add its name to `TemplateNames`, write the template class, add a `case` in `MailProcessor.sendMail`, and queue the job from your handler. The full guide, with code, is in [Mail System](./docs/mail.md).

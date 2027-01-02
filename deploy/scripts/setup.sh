@@ -48,7 +48,7 @@ if [ ! -f env/backend.prod.env ]; then
   for name in JWT_ACCESS_SECRET JWT_REFRESH_SECRET JWT_VERIFICATION_SECRET; do
     set_value env/backend.prod.env "$name" "$(secret)"
   done
-  echo "created env/backend.prod.env: fill in OAUTH settings, EMAIL_FROM, BREVO_* using setup_oauth.sh, setup_brevo.sh "
+  echo "created env/backend.prod.env: fill in OAUTH settings, EMAIL_FROM, SMTP_* using setup_oauth.sh, setup_smtp.sh "
 fi
 
 if [ ! -f certs/origin.crt ]; then

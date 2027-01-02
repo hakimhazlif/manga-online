@@ -30,13 +30,20 @@ Service names: the API is `backend` (the frontend image has `http://backend:8500
    It writes `env/prod.env` and `env/backend.prod.env` with random secrets and a self-signed certificate in `certs/`.
    Existing files are left alone.
 
-3. Fill in `EMAIL_FROM` and the `BREVO_*` values in `env/backend.prod.env`. The API does not start without them.
-4. Set up TLS and the proxy:
-   - Replace `certs/origin.crt` and `certs/origin.key` with your provider's origin certificate. The self-signed one is
-     only accepted by a proxy that does not verify the origin.
-   - List your proxy's address ranges in `nginx/server.d/trusted-proxies.conf`. **Without them every visitor has the
-     proxy's address and shares one rate limit.**
-   - Allow ports 80 and 443 only from the proxy, in your host's firewall. Docker's published ports bypass `ufw`.
+3. Fill in `EMAIL_FROM` and the `SMTP_*` values in `env/backend.prod.env` using this command:
+
+```sh
+
+```
+
+The API does not start without them. 4. Set up TLS and the proxy:
+
+- Replace `certs/origin.crt` and `certs/origin.key` with your provider's origin certificate. The self-signed one is
+  only accepted by a proxy that does not verify the origin.
+- List your proxy's address ranges in `nginx/server.d/trusted-proxies.conf`. **Without them every visitor has the
+  proxy's address and shares one rate limit.**
+- Allow ports 80 and 443 only from the proxy, in your host's firewall. Docker's published ports bypass `ufw`.
+
 5. Build and start:
 
    ```sh
@@ -152,7 +159,7 @@ Both files stay on the server, readable only by you, and are never committed.
 | `CLIENT_URL`                                                                                                          | `https://www.onma.me`: CORS origin and the links in e-mails                                 |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_VERIFICATION_SECRET`                                                  | Token secrets, written by `setup.sh`                                                        |
 | `JWT_ACCESS_EXPIRATION`, `JWT_REFRESH_EXPIRATION`, `JWT_VERIFICATION_EXPIRATION`, `JWT_RESET_PASSWORD_EXPIRATION`     | Token lifetimes                                                                             |
-| `EMAIL_FROM`, `BREVO_HOST`, `BREVO_PORT`, `BREVO_USERNAME`, `BREVO_PASSWORD`                                          | Outgoing mail (required)                                                                    |
+| `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`                                              | Outgoing mail (required)                                                                    |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `X_CLIENT_ID`, `X_CLIENT_SECRET`, `X_REDIRECT_URI` | Social sign-in; register the redirect URIs with Google and X                                |
 | `LEGACY_ASSETS_URL`                                                                                                   | A host that still serves the old site's files. Not this domain.                             |
 | `LOG_LEVEL`                                                                                                           | Default `info`                                                                              |

@@ -33,10 +33,10 @@ const REQUIRED = [
   ...JWT_SECRETS,
   // Sender and the SMTP provider of production (Brevo), see utils/mail/Mail.ts
   'EMAIL_FROM',
-  'BREVO_HOST',
-  'BREVO_PORT',
-  'BREVO_USERNAME',
-  'BREVO_PASSWORD'
+  'SMTP_HOST',
+  'SMTP_PORT',
+  'SMTP_USERNAME',
+  'SMTP_PASSWORD'
 ]
 
 /** `CLIENT_URL` may list several addresses, separated by commas. */
@@ -102,8 +102,8 @@ export function validateEnv(env: Env): string[] {
   )
     problems.push('SHUTDOWN_DRAIN_SECONDS must be a whole number, 0 or more')
 
-  if (has('BREVO_PORT') && !/^[1-9]\d*$/.test(env.BREVO_PORT as string))
-    problems.push('BREVO_PORT must be a port number')
+  if (has('SMTP_PORT') && !/^[1-9]\d*$/.test(env.SMTP_PORT as string))
+    problems.push('SMTP_PORT must be a port number')
 
   if (has('LOG_LEVEL') && !LOG_LEVELS.includes(env.LOG_LEVEL as string))
     problems.push(`LOG_LEVEL must be one of: ${LOG_LEVELS.join(', ')}`)
