@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 
 BACKUP_DIR="$HOME/var/backups/manga-online"
-LOG_DIR="$HOME/var/logs/manga-online"
+LOG_DIR="$HOME/var/log/manga-online"
 LOG_FILE="$LOG_DIR/backup.log"
 
 mkdir -p "$BACKUP_DIR" "$LOG_DIR"

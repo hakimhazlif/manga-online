@@ -32,7 +32,7 @@ esac
 
 MAIN_DIR="$HOME/var/www/manga-online"
 ENV_FILE="$MAIN_DIR/deploy/env/prod.env"
-LOG_DIR="$HOME/var/logs/manga-online"
+LOG_DIR="$HOME/var/log/manga-online"
 LOG_FILE="$LOG_DIR/deploy.log"
 
 mkdir -p "$LOG_DIR"
